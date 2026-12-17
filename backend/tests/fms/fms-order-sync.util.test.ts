@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeFmsOrderRow, buildReconciliationKey, cancelledFmsRowExternalRef, diffFmsRecord, fmsRowExternalRef } from "../../src/modules/fms/fms-order-sync.util.js";
+import { normalizeFmsOrderRow, buildReconciliationKey, cancelledFmsRowExternalRef, diffFmsRecord, fmsRowExternalRef, isMissingCustomerLabel } from "../../src/modules/fms/fms-order-sync.util.js";
 
 /** A real row, captured live from "FMS Response" (Phase 3B) — note the different labels: "Product & Qty" (not "and"), "PDC Cheque" (no "Date"), plus two near-empty trailing columns this sheet has that "Form responses 2" doesn't. */
 const REAL_FMS_RESPONSE_ROW = {
@@ -38,7 +38,7 @@ describe("normalizeFmsOrderRow", () => {
     expect(result.data.orderValue).toBe("95391.00");
     expect(result.data.date.toISOString()).toBe(new Date("2026-04-01 00:00:00").toISOString());
     expect(result.data.externalRef).toBe("1|2026-04-01 11:38:21");
-    expect(Object.keys(result.data).sort()).toEqual(["customerName", "date", "externalRef", "metadata", "orderValue"].sort());
+    expect(Object.keys(result.data).sort()).toEqual(["customerName", "customerNameMissing", "date", "externalRef", "metadata", "orderValue"].sort());
   });
 
   it("1/2. stores complete metadata, preserving the full raw Product and Qty string exactly", () => {
@@ -150,6 +150,21 @@ describe("normalizeFmsOrderRow", () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.message).toContain("Customer Name");
+  });
+
+  it("with allowMissingCustomerName, counts a blank Customer Name under a labelled placeholder", () => {
+    const row = { ...REAL_ROW, "Customer Name": "" };
+    const result = normalizeFmsOrderRow(row, { allowMissingCustomerName: true });
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    const billNo = String(REAL_ROW["Bill No."]);
+    expect(result.data.customerName).toBe(`Customer name missing (Bill No. ${billNo})`);
+    expect(result.data.customerNameMissing).toBe(true);
+    expect(result.data.metadata.fms.customerName).toBe(""); // the sheet value, unchanged
+    expect(isMissingCustomerLabel(result.data.customerName)).toBe(true);
+    expect(isMissingCustomerLabel("Krishna Mill Stores")).toBe(false);
+    // Every other field is still required.
+    expect(normalizeFmsOrderRow({ ...row, "Bill Amount": "" }, { allowMissingCustomerName: true }).success).toBe(false);
   });
 
   it("fails on a missing Bill Amount", () => {

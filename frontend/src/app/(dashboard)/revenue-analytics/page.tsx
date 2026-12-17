@@ -85,7 +85,15 @@ export default function RevenueAnalyticsPage() {
               isLoading={isLoading}
               metric={data?.growthRatePercent}
               format={(v) => formatPercent(v)}
-              hint="Needs at least two months of real sales history to compute."
+              footer={
+                data?.growthBasis ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Avg/month of completed months this quarter vs the quarter before
+                    {data.growthBasis.ongoingMonth ? "; the month in progress isn't counted" : ""}
+                  </p>
+                ) : null
+              }
+              hint="Needs sales history covering the previous full quarter to compute."
             />
           </div>
 

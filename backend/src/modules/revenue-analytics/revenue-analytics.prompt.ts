@@ -30,6 +30,8 @@ export interface RevenueAnalyticsEvidence {
   /** Last several real months, oldest first. */
   recentMonths: RevenueAnalyticsMonthAmount[];
   growthRatePercent: { status: "ok"; value: number } | { status: "insufficient_data" };
+  /** Which months the growth rate compares, e.g. "2026-10, 2026-11 vs 2026-07, 2026-08, 2026-09". */
+  growthComparisonLabel?: string;
   topStates: RevenueAnalyticsNamedTotal[];
   topIndustries: RevenueAnalyticsNamedTotal[];
   topProducts: RevenueAnalyticsNamedTotal[];
@@ -60,8 +62,8 @@ function formatNamedTotals(items: RevenueAnalyticsNamedTotal[]): string {
 export function buildRevenueAnalyticsPrompt(evidence: RevenueAnalyticsEvidence): string {
   const growthLine =
     evidence.growthRatePercent.status === "ok"
-      ? `${evidence.growthRatePercent.value}% (most recent 3 real months vs. the prior 3 real months)`
-      : "insufficient real history to compute (fewer than 6 real months on file)";
+      ? `${evidence.growthRatePercent.value}% (average monthly sales of the completed months of the latest quarter vs. the full quarter before${evidence.growthComparisonLabel ? `: ${evidence.growthComparisonLabel}` : ""}; the month in progress is excluded)`
+      : "insufficient completed history to compute";
 
   const forecastLines =
     evidence.forecast && evidence.forecast.length > 0
@@ -106,7 +108,7 @@ export function buildRevenueAnalyticsPrompt(evidence: RevenueAnalyticsEvidence):
     "- Never claim an external cause (market conditions, competitor moves, seasonality, economic trends) for any growth or decline — you only have this company's own internal data, never explain WHY revenue moved using anything outside it.",
     "- If `forecast` is present, describe it explicitly as a statistical projection based on this company's own historical trend, not a guarantee — hedge it more strongly the smaller `monthsOfHistory` is (e.g. with only 2-3 months of history, say so plainly and note the projection is highly uncertain).",
     "- If `monthsOfHistory` is 0, do not write a narrative that pretends there is data — that case is handled outside of you and you will not be called for it.",
-    "- If `growthRatePercent` is 'insufficient real history to compute', say so plainly rather than guessing a trend.",
+    "- If `growthRatePercent` is 'insufficient completed history to compute', say so plainly rather than guessing a trend.",
     "- Keep the narrative to 2-4 sentences.",
     "",
     'Respond with STRICT JSON only — no markdown code fences, no commentary before or after the JSON. Return exactly this shape: {"narrative": <string>}',

@@ -43,6 +43,15 @@ const companySchema = z.object({
 });
 type CompanyValues = z.infer<typeof companySchema>;
 
+/** Appends per-field validation messages (e.g. "website: Must be a valid URL") to the error. */
+function describeApiError(err: ApiError): string {
+  if (!Array.isArray(err.details)) return err.message;
+  const fields = (err.details as { path?: unknown[]; message?: string }[])
+    .map((d) => (d.path?.length ? `${d.path.join(".")}: ${d.message}` : d.message))
+    .filter(Boolean);
+  return fields.length ? `${err.message}: ${fields.join("; ")}` : err.message;
+}
+
 export default function CompanyPage() {
   const { data: company, isLoading, isError, error, refetch } = useCompany();
   const { data: states } = useStates();
@@ -82,7 +91,7 @@ export default function CompanyPage() {
     } catch (err) {
       toast({
         title: "Update failed",
-        description: err instanceof ApiError ? err.message : undefined,
+        description: err instanceof ApiError ? describeApiError(err) : undefined,
         variant: "destructive",
       });
     }

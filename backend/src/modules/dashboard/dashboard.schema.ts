@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { KPI_KEYS } from "@ai-sales/shared";
+
+/** GET /api/dashboard/kpi-explanations/:kpi — only the dashboard's known KPI cards. */
+export const kpiExplanationParamsSchema = z.object({
+  kpi: z.enum(KPI_KEYS),
+});
+export type KpiExplanationParams = z.infer<typeof kpiExplanationParamsSchema>;
 
 /**
  * GET /api/dashboard/sales-trend query params. Every filter is optional —

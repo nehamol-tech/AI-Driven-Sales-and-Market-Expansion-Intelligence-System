@@ -9,11 +9,12 @@ import {
   diffFmsRecord,
   fmsAdjustmentRow,
   fmsRowExternalRef,
+  isMissingCustomerLabel,
   sameCustomerName,
   type FmsOrderMetadata,
 } from "./fms-order-sync.util.js";
 
-const HISTORY_SHEET_NAME = "FMS Response";
+export const HISTORY_SHEET_NAME = "FMS Response";
 const CUSTOMER_NAME_KEY = "Customer Name";
 
 /**
@@ -22,7 +23,7 @@ const CUSTOMER_NAME_KEY = "Customer Name";
  * fms-order-sync.service.ts's SYNC_FETCH_LIMIT — not the interactive
  * dashboard-preview route's 1000-row cap.
  */
-const HISTORY_FETCH_LIMIT = 10000;
+export const HISTORY_FETCH_LIMIT = 10000;
 
 const BILL_NO_KEY = "Bill No.";
 
@@ -105,6 +106,11 @@ export interface FmsOrderHistorySyncResult {
   rowsAdjustment: number;
   /** Of rowsAdjustment: rows that couldn't be tied to exactly one bill — reported in `errors`, not applied. */
   rowsAdjustmentUnapplied: number;
+  /**
+   * Bill Nos. counted under missingCustomerLabel because their Customer Name
+   * is blank in the sheet (no Account created; renamed once it's filled in).
+   */
+  customerNameMissing: string[];
   errors: string[];
   accountsCreated: number;
   accountsResolved: number;
@@ -200,6 +206,7 @@ export async function syncFmsOrderHistory(
 
   const rows = fetchResult.body.data;
   const errors: string[] = [];
+  const customerNameMissing: string[] = [];
   const changes: FmsOrderHistorySyncChanges = { inserted: [], updated: [], renumbered: [], cancelled: [], superseded: [], missingFromSheet: [], adjusted: [] };
   const applyAdjustments = options.applyAdjustments ?? false;
   let rowsAdjustment = 0;
@@ -318,6 +325,8 @@ export async function syncFmsOrderHistory(
 
   /** Finds or (outside a dry run) creates the Account, tallying each distinct customer once. */
   const resolveAccount = async (customerName: string): Promise<string | null> => {
+    // A placeholder for a blank Customer Name is not a customer: no Account.
+    if (isMissingCustomerLabel(customerName)) return null;
     const normalizedName = normalizeAccountName(customerName);
     if (!talliedNormalizedNames.has(normalizedName)) {
       talliedNormalizedNames.add(normalizedName);
@@ -386,12 +395,13 @@ export async function syncFmsOrderHistory(
         continue;
       }
 
-      const normalized = normalizeFmsOrderRow(row);
+      const normalized = normalizeFmsOrderRow(row, { allowMissingCustomerName: true });
       if (!normalized.success) {
         rowsFailed += 1;
         errors.push(`Bill No. ${billNoForLog}: ${normalized.message}`);
         continue;
       }
+      if (normalized.data.customerNameMissing) customerNameMissing.push(billNoForLog);
       normalized.data = withAdjustments(normalized.data, billNoForLog);
 
       const fingerprint = orderFingerprint(normalized.data.metadata.fms);
@@ -510,6 +520,7 @@ export async function syncFmsOrderHistory(
     rowsMissingFromSheet: changes.missingFromSheet.length,
     rowsAdjustment,
     rowsAdjustmentUnapplied,
+    customerNameMissing,
     errors,
     accountsCreated,
     accountsResolved,

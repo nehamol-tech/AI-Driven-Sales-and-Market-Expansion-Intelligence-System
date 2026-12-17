@@ -1,7 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { toSalesRecordDTO, type SalesRecordWithRelations } from "../../lib/dto.js";
 import type { SalesRecordDTO } from "@ai-sales/shared";
+import { indiaDateKey } from "../../lib/india-date.js";
 import { resolveOrCreateAccount } from "../leads/account-resolution.service.js";
 import type { CreateSalesRecordInput, ListSalesQuery, UpdateSalesRecordInput } from "./sales.schema.js";
 
@@ -28,6 +29,8 @@ export async function listSalesRecords(
 ): Promise<PaginatedSalesRecords> {
   const where: Prisma.SalesRecordWhereInput = {
     companyId,
+    // Cancelled and superseded bills aren't sales: every total excludes them, so the list does too.
+    cancelledAt: null,
     ...(query.stateId ? { stateId: query.stateId } : {}),
     ...(query.productId ? { productId: query.productId } : {}),
     ...(query.salespersonId ? { salespersonId: query.salespersonId } : {}),
@@ -105,6 +108,32 @@ export async function createSalesRecord(
   return toSalesRecordDTO(record as SalesRecordWithRelations);
 }
 
+/**
+ * A bill synced from the FMS sheet gets its date, customer and amount from the
+ * sheet: the next sync (every few minutes) would put back any change made
+ * here, and would re-import a deleted bill. Those changes belong in the sheet.
+ * Details the sheet doesn't hold (product, state, salesperson, …) stay editable.
+ */
+const FMS_OWNED_FIELDS = ["date", "customerName", "orderValue"] as const;
+
+function assertNotChangingFmsOwnedFields(
+  existing: { source: string; date: Date; customerName: string; orderValue: unknown },
+  input: UpdateSalesRecordInput,
+): void {
+  if (existing.source !== "FMS_SYNC") return;
+  // The edit form sends every field; only values that actually differ count as a change.
+  const differs: Record<(typeof FMS_OWNED_FIELDS)[number], boolean> = {
+    // FMS bills are stored at India midnight; the form sends a plain day, so compare India days.
+    date: input.date !== undefined && indiaDateKey(new Date(input.date)) !== indiaDateKey(existing.date),
+    customerName: input.customerName !== undefined && input.customerName.trim() !== existing.customerName.trim(),
+    orderValue: input.orderValue !== undefined && Number(input.orderValue) !== Number(existing.orderValue),
+  };
+  const touched = FMS_OWNED_FIELDS.filter((k) => differs[k]);
+  if (touched.length > 0) {
+    throw new ConflictError(`This bill comes from the FMS sheet, so its ${touched.join(", ")} can only be changed in the sheet; the next sync will update it here.`);
+  }
+}
+
 export async function updateSalesRecord(
   prisma: PrismaClient,
   companyId: string,
@@ -115,6 +144,7 @@ export async function updateSalesRecord(
   if (!existing) {
     throw new NotFoundError("Sales record not found");
   }
+  assertNotChangingFmsOwnedFields(existing, input);
 
   const record = await prisma.salesRecord.update({
     where: { id },
@@ -140,6 +170,9 @@ export async function deleteSalesRecord(prisma: PrismaClient, companyId: string,
   const existing = await prisma.salesRecord.findFirst({ where: { id, companyId } });
   if (!existing) {
     throw new NotFoundError("Sales record not found");
+  }
+  if (existing.source === "FMS_SYNC") {
+    throw new ConflictError("This bill comes from the FMS sheet and would be re-imported by the next sync. To remove it, mark it cancelled in the sheet.");
   }
   await prisma.salesRecord.delete({ where: { id } });
 }

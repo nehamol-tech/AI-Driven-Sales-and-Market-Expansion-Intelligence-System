@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { PipelineFunnelStageDTO, RevenueAnalyticsDTO, RevenueBreakdownItem, RevenueMonthPoint, ScoreMethod } from "@ai-sales/shared";
+import type { PipelineFunnelStageDTO, RevenueAnalyticsDTO, RevenueBreakdownItem, RevenueMonthPoint, SalesGrowthBasisDTO, ScoreMethod } from "@ai-sales/shared";
 import { PROSPECT_STATUSES } from "@ai-sales/shared";
 import type { AIProvider } from "../../lib/ai/ai-provider.interface.js";
+import { addMonthsToKey, indiaDateKey, indiaMonthKey } from "../../lib/india-date.js";
 import { computeWindowComparison } from "../opportunities/account-profile.service.js";
 import { buildRevenueAnalyticsPrompt, type RevenueAnalyticsEvidence, type RevenueAnalyticsNamedTotal } from "./revenue-analytics.prompt.js";
 import { parseAIRevenueNarrative } from "./revenue-analytics.schema.js";
@@ -44,7 +45,6 @@ export interface RevenueAnalyticsPrismaDeps {
 
 export const FORECAST_HORIZON_MONTHS = 3;
 export const MIN_MONTHS_FOR_FORECAST = 2;
-export const MIN_MONTHS_FOR_GROWTH = 6;
 export const TOP_BREAKDOWN_LIMIT = 8;
 
 /* -------------------------------------------------------------------------
@@ -58,10 +58,9 @@ export interface MonthlyRevenueBucket {
 }
 
 /**
- * Buckets real orders by UTC calendar month ("YYYY-MM", matching the UTC
- * convention already established by follow-ups.service.ts's
- * startOfUTCDay/dueByDateRange — nothing in this codebase carries a
- * per-user timezone). Deliberately does NOT synthesize a zero-revenue entry
+ * Buckets real orders by India calendar month ("YYYY-MM"). Sale dates are
+ * stored as India midnight, so a UTC month would move every order dated the
+ * 1st into the previous month. Deliberately does NOT synthesize a zero-revenue entry
  * for a month with no real orders — only months with at least one real
  * order appear, sorted ascending. This mirrors market-expansion's "only
  * real states with evidence get ranked" philosophy: we never invent a $0
@@ -70,7 +69,7 @@ export interface MonthlyRevenueBucket {
 export function aggregateMonthlyRevenue(orders: { date: Date; orderValue: number }[]): MonthlyRevenueBucket[] {
   const byMonth = new Map<string, { revenue: number; orderCount: number }>();
   for (const o of orders) {
-    const monthKey = o.date.toISOString().slice(0, 7);
+    const monthKey = indiaMonthKey(o.date);
     const entry = byMonth.get(monthKey) ?? { revenue: 0, orderCount: 0 };
     entry.revenue += o.orderValue;
     entry.orderCount += 1;
@@ -79,15 +78,6 @@ export function aggregateMonthlyRevenue(orders: { date: Date; orderValue: number
   return Array.from(byMonth.entries())
     .map(([monthKey, v]) => ({ monthKey, revenue: v.revenue, orderCount: v.orderCount }))
     .sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-}
-
-/** Plain calendar-month arithmetic on a "YYYY-MM" key — no date library needed, handles year rollover. */
-function addMonthsToKey(monthKey: string, n: number): string {
-  const [yearStr, monthStr] = monthKey.split("-");
-  const zeroBasedMonth = Number(monthStr) - 1 + n;
-  const year = Number(yearStr) + Math.floor(zeroBasedMonth / 12);
-  const month = ((zeroBasedMonth % 12) + 12) % 12;
-  return `${year}-${String(month + 1).padStart(2, "0")}`;
 }
 
 export interface ForecastPoint {
@@ -136,31 +126,76 @@ export function computeLinearForecast(monthly: { monthKey: string; revenue: numb
   return points;
 }
 
-export type GrowthRateResult = { status: "ok"; value: number } | { status: "insufficient_data" };
+/**
+ * The months compared by the sales growth rate, as of `now` (India time):
+ * - recent = the completed months of the quarter holding the last completed
+ *   month (1–3 months), e.g. on 4 Dec: Oct–Nov; on 2 Jan: Oct–Dec;
+ * - prior  = the full quarter before that, e.g. Jul–Sep;
+ * - current = the month in progress, which is never part of the rate.
+ */
+export function growthComparisonMonths(now: Date): { recentKeys: string[]; priorKeys: string[]; currentKey: string } {
+  const currentKey = indiaMonthKey(now);
+  const lastCompleted = addMonthsToKey(currentKey, -1);
+  const monthInQuarter = (Number(lastCompleted.slice(5, 7)) - 1) % 3; // 0..2
+  const quarterStart = addMonthsToKey(lastCompleted, -monthInQuarter);
+  const recentKeys = Array.from({ length: monthInQuarter + 1 }, (_, i) => addMonthsToKey(quarterStart, i));
+  const priorKeys = [-3, -2, -1].map((n) => addMonthsToKey(quarterStart, n));
+  return { recentKeys, priorKeys, currentKey };
+}
+
+export interface GrowthMonth {
+  monthKey: string;
+  revenue: number;
+  orderCount: number;
+}
+
+export type GrowthRateResult =
+  | { status: "ok"; value: number; recentMonths: GrowthMonth[]; priorMonths: GrowthMonth[]; recentAvg: number; priorAvg: number }
+  | { status: "insufficient_data"; reason: string };
 
 /**
- * Compares the average revenue of the most recent 3 real months against the
- * 3 real months immediately before those. Requires at least
- * MIN_MONTHS_FOR_GROWTH real months on file, otherwise "insufficient_data"
- * — never a guessed trend from too little history.
+ * Sales growth: average monthly sales of the completed months of the latest
+ * quarter vs the average of the full quarter before (growthComparisonMonths).
+ * An unfinished month is never counted as a month.
  *
- * `priorAvg === 0` edge case: division by zero is avoided by treating "went
- * from literally $0 to $0" as 0% growth, and "went from $0 to something
- * real" as a flat +100% (there's no meaningful percentage for growth off a
- * zero base, so 100% is used as an unambiguous "went from nothing to
- * something" signal rather than +Infinity).
+ * Calendar months inside the recorded history with no orders count as a real
+ * ₹0 month. It is "insufficient_data" — never a guess — when the history
+ * doesn't reach back to the start of the earlier quarter, or that quarter had
+ * no sales (no base for a percentage).
  */
-export function computeGrowthRate(monthly: { monthKey: string; revenue: number }[]): GrowthRateResult {
-  if (monthly.length < MIN_MONTHS_FOR_GROWTH) {
-    return { status: "insufficient_data" };
+export function computeGrowthRate(monthly: { monthKey: string; revenue: number; orderCount?: number }[], now: Date): GrowthRateResult {
+  const { recentKeys, priorKeys } = growthComparisonMonths(now);
+  const firstMonth = monthly[0]?.monthKey;
+  if (!firstMonth || firstMonth > priorKeys[0]) {
+    return { status: "insufficient_data", reason: `Sales history must start by ${priorKeys[0]} to compare the completed months of this quarter with the full quarter before.` };
   }
-  const n = monthly.length;
-  const recent = monthly.slice(n - 3);
-  const prior = monthly.slice(n - 6, n - 3);
-  const recentAvg = recent.reduce((sum, m) => sum + m.revenue, 0) / 3;
-  const priorAvg = prior.reduce((sum, m) => sum + m.revenue, 0) / 3;
-  const growthPercent = priorAvg === 0 ? (recentAvg === 0 ? 0 : 100) : ((recentAvg - priorAvg) / priorAvg) * 100;
-  return { status: "ok", value: Math.round(growthPercent * 10) / 10 };
+  const byKey = new Map(monthly.map((m) => [m.monthKey, m]));
+  const pick = (keys: string[]): GrowthMonth[] => keys.map((k) => ({ monthKey: k, revenue: byKey.get(k)?.revenue ?? 0, orderCount: byKey.get(k)?.orderCount ?? 0 }));
+  const recentMonths = pick(recentKeys);
+  const priorMonths = pick(priorKeys);
+  const avg = (ms: GrowthMonth[]) => ms.reduce((s, m) => s + m.revenue, 0) / ms.length;
+  const recentAvg = avg(recentMonths);
+  const priorAvg = avg(priorMonths);
+  if (priorAvg === 0) {
+    return { status: "insufficient_data", reason: "The earlier quarter had no sales, so there is no base for a growth percentage." };
+  }
+  const value = Math.round(((recentAvg - priorAvg) / priorAvg) * 1000) / 10;
+  return { status: "ok", value, recentMonths, priorMonths, recentAvg, priorAvg };
+}
+
+/** DTO form of a growth result plus the month in progress, which is reported but never part of the rate. */
+export function toGrowthBasis(growth: GrowthRateResult, monthly: GrowthMonth[], now: Date, latestOrderDate: Date | null): SalesGrowthBasisDTO | null {
+  if (growth.status !== "ok") return null;
+  const toDTO = (m: GrowthMonth) => ({ monthKey: m.monthKey, revenue: String(Math.round(m.revenue)), orderCount: m.orderCount });
+  const currentKey = indiaMonthKey(now);
+  const ongoing = monthly.find((m) => m.monthKey === currentKey);
+  return {
+    recentMonths: growth.recentMonths.map(toDTO),
+    priorMonths: growth.priorMonths.map(toDTO),
+    recentAverage: String(Math.round(growth.recentAvg)),
+    priorAverage: String(Math.round(growth.priorAvg)),
+    ongoingMonth: ongoing ? { ...toDTO(ongoing), throughDate: latestOrderDate ? indiaDateKey(latestOrderDate) : indiaDateKey(now) } : null,
+  };
 }
 
 /**
@@ -383,10 +418,10 @@ function buildRuleBasedNarrative(evidence: RevenueAnalyticsEvidence): string {
     const value = evidence.growthRatePercent.value;
     const direction = value >= 0 ? "up" : "down";
     bits.push(
-      `Revenue over the most recent 3 real months is ${direction} ${Math.abs(value)}% compared with the prior 3 real months, based on this company's own recorded orders.`,
+      `Average monthly revenue ${evidence.growthComparisonLabel ? `(${evidence.growthComparisonLabel}) ` : ""}is ${direction} ${Math.abs(value)}%, based on this company's own recorded orders; the month in progress is not counted.`,
     );
   } else {
-    bits.push("There isn't yet enough real monthly history (at least 6 months) to compute a reliable growth trend.");
+    bits.push("There isn't yet enough completed monthly history to compute a reliable growth trend.");
   }
 
   const topState = evidence.topStates[0];
@@ -503,7 +538,10 @@ async function generate(deps: RevenueAnalyticsPrismaDeps, aiProvider: AIProvider
   const monthsOfHistory = monthly.length;
   const totalRevenueAllTime = orders.reduce((sum, o) => sum + o.orderValue, 0);
 
-  const growthRatePercent = computeGrowthRate(monthly);
+  const growth = computeGrowthRate(monthly, now);
+  const growthRatePercent = growth.status === "ok" ? ({ status: "ok", value: growth.value } as const) : ({ status: "insufficient_data" } as const);
+  const latestOrderDate = orders.reduce<Date | null>((max, o) => (!max || o.date > max ? o.date : max), null);
+  const growthBasis = toGrowthBasis(growth, monthly, now, latestOrderDate);
   const forecast = computeLinearForecast(monthly, FORECAST_HORIZON_MONTHS);
   const forecastMonths = forecast ? FORECAST_HORIZON_MONTHS : 0;
 
@@ -516,6 +554,9 @@ async function generate(deps: RevenueAnalyticsPrismaDeps, aiProvider: AIProvider
     monthsOfHistory,
     recentMonths: monthly.slice(-6).map((m) => ({ monthKey: m.monthKey, revenue: String(Math.round(m.revenue)) })),
     growthRatePercent,
+    growthComparisonLabel: growthBasis
+      ? `${growthBasis.recentMonths.map((m) => m.monthKey).join(", ")} vs ${growthBasis.priorMonths.map((m) => m.monthKey).join(", ")}`
+      : undefined,
     topStates: toNamedTotals(byState),
     topIndustries: toNamedTotals(byIndustry),
     topProducts: toNamedTotals(byProduct),
@@ -532,6 +573,7 @@ async function generate(deps: RevenueAnalyticsPrismaDeps, aiProvider: AIProvider
     monthsOfHistory,
     forecastMonths,
     growthRatePercent,
+    growthBasis,
     totalRevenueAllTime: String(Math.round(totalRevenueAllTime)),
     byState,
     byIndustry,
@@ -570,6 +612,12 @@ export function willRequireGeneration(companyId: string, force: boolean, now: Da
   if (force) return true;
   const entry = cache.get(companyId);
   return !entry || entry.date !== toDateKey(now);
+}
+
+/** Today's cached DTO (what the dashboard is currently showing), or null — never triggers generation. */
+export function peekCachedRevenueAnalytics(companyId: string, now: Date = new Date()): RevenueAnalyticsDTO | null {
+  const entry = cache.get(companyId);
+  return entry && entry.date === toDateKey(now) ? entry.dto : null;
 }
 
 /** Test-only: resets the module-level cache between test cases. */

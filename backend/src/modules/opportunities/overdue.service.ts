@@ -261,7 +261,7 @@ export function filterSortPage(rows: OverdueAccountRowDTO[], params: OverdueList
   return { total: sorted.length, page: sorted.slice(start, start + params.pageSize) };
 }
 
-type LoadOverdueResult =
+export type LoadOverdueResult =
   | {
       status: "ok";
       bills: ParsedBill[];
@@ -276,8 +276,8 @@ type LoadOverdueResult =
   | { status: "upstream_error"; message: string }
   | { status: "layout_invalid"; problems: string[] };
 
-/** Reads the payment + customer-code sheets and builds every overdue account — shared by the list, a customer's bills and bill details. */
-async function loadOverdue(
+/** Reads the payment + customer-code sheets and builds every overdue account — shared by the list, a customer's bills, bill details and the dashboard's KPI explanation. */
+export async function loadOverdue(
   prisma: Pick<PrismaClient, "salesRecord" | "account">,
   client: FmsClient,
   companyId: string,

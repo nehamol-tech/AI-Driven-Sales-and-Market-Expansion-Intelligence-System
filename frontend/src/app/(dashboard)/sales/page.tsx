@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/use-toast";
 import { ApiError } from "@/lib/api-client";
-import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate, indiaDateInput } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
 const ALL = "__all__";
@@ -290,7 +290,7 @@ export default function SalesPage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline">
-                      {record.source === "CSV_IMPORT" ? "Imported" : "Manual"}
+                      {record.source === "FMS_SYNC" ? "FMS sheet" : record.source === "CSV_IMPORT" ? "Imported" : "Manual"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
@@ -298,13 +298,15 @@ export default function SalesPage() {
                       <Button variant="ghost" size="icon" onClick={() => openEdit(record)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeletingRecord(record)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {record.source === "FMS_SYNC" ? null : (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeletingRecord(record)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -365,6 +367,8 @@ function SalesRecordDialog({
   record: SalesRecordDTO | null;
 }) {
   const isEdit = Boolean(record);
+  // Date, customer and amount of an FMS bill come from the sheet; the next sync would undo edits here.
+  const fromSheet = record?.source === "FMS_SYNC";
   const { user } = useAuth();
   const { canManageUsers } = usePermissions();
   const { data: productsPage } = useProducts({ pageSize: 100, isActive: true });
@@ -385,7 +389,7 @@ function SalesRecordDialog({
     if (!open) return;
     if (record) {
       setForm({
-        date: record.date.slice(0, 10),
+        date: indiaDateInput(record.date),
         productId: record.productId,
         customerName: record.customerName,
         stateId: record.stateId,
@@ -420,7 +424,11 @@ function SalesRecordDialog({
     if (!validate()) return;
     try {
       if (isEdit && record) {
-        await updateRecord.mutateAsync({ id: record.id, input: form });
+        const { date, customerName, orderValue, ...details } = form;
+        await updateRecord.mutateAsync({
+          id: record.id,
+          input: fromSheet ? details : { ...details, date, customerName, orderValue },
+        });
         toast({ title: "Sales record updated" });
       } else {
         await createRecord.mutateAsync(form);
@@ -445,6 +453,12 @@ function SalesRecordDialog({
           <DialogTitle>{isEdit ? "Edit sales record" : "Log a sale"}</DialogTitle>
         </DialogHeader>
         <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+          {fromSheet ? (
+            <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              This bill comes from the FMS sheet. Its date, customer and amount can only be changed in the sheet — the next sync
+              updates them here.
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="s-date">Date</Label>
@@ -452,6 +466,7 @@ function SalesRecordDialog({
                 id="s-date"
                 type="date"
                 value={form.date}
+                disabled={fromSheet}
                 onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
               />
               {errors.date ? <p className="text-xs text-destructive">{errors.date}</p> : null}
@@ -461,6 +476,7 @@ function SalesRecordDialog({
               <Input
                 id="s-customer"
                 value={form.customerName}
+                disabled={fromSheet}
                 onChange={(e) => setForm((f) => ({ ...f, customerName: e.target.value }))}
               />
               {errors.customerName ? (
@@ -549,6 +565,7 @@ function SalesRecordDialog({
                 id="s-value"
                 inputMode="decimal"
                 value={form.orderValue}
+                disabled={fromSheet}
                 onChange={(e) => setForm((f) => ({ ...f, orderValue: e.target.value }))}
               />
               {errors.orderValue ? (
@@ -623,7 +640,7 @@ function SalesRecordDialog({
 
 function emptyForm(userId?: string): SalesRecordInput {
   return {
-    date: new Date().toISOString().slice(0, 10),
+    date: indiaDateInput(),
     productId: null,
     customerName: "",
     stateId: null,

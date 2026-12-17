@@ -20,6 +20,11 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat("en-IN").format(value);
 }
 
+/** The India calendar day (YYYY-MM-DD) of a timestamp, for date inputs. Sales are dated in IST. */
+export function indiaDateInput(value: string | Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+}
+
 export function formatDate(value: string): string {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;

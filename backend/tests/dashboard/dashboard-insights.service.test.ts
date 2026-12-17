@@ -24,9 +24,12 @@ function makeAIProvider(): AIProvider {
  * dashboard-insights.service.ts's own composition/ranking/severity logic —
  * exactly the boundary this module owns.
  */
-vi.mock("../../src/modules/opportunities/opportunities.service.js", () => ({
-  getOpportunities: vi.fn(),
-}));
+vi.mock("../../src/modules/opportunities/opportunities.service.js", () => {
+  const getOpportunities = vi.fn();
+  // By default the ranked list is the summary's list; a test can give it more.
+  const getRankedOpportunityCandidates = vi.fn(async (...args: unknown[]) => (await getOpportunities(...args)).dto.opportunities);
+  return { getOpportunities, getRankedOpportunityCandidates };
+});
 vi.mock("../../src/modules/market-expansion/market-expansion.service.js", () => ({
   getMarketExpansionSummary: vi.fn(),
 }));
@@ -42,7 +45,7 @@ vi.mock("../../src/modules/revenue-analytics/revenue-analytics.service.js", asyn
   return { ...actual, getRevenueAnalytics: vi.fn() };
 });
 
-const { getOpportunities } = await import("../../src/modules/opportunities/opportunities.service.js");
+const { getOpportunities, getRankedOpportunityCandidates } = await import("../../src/modules/opportunities/opportunities.service.js");
 const { getMarketExpansionSummary } = await import("../../src/modules/market-expansion/market-expansion.service.js");
 const { getDistributorExpansionSummary } = await import("../../src/modules/distributors/distributor-expansion.service.js");
 const { getAdvertisingAnalytics } = await import("../../src/modules/advertising/advertising-analytics.service.js");
@@ -103,6 +106,18 @@ describe("getDashboardInsights", () => {
       changePct: -45,
       detailHref: "/leads/accounts/acc1",
     });
+  });
+
+  it("finds at-risk accounts beyond the few top-scored opportunities the summary narrates", async () => {
+    emptyBaseline();
+    // The narrated top list holds only a HIGH_VALUE account; the full ranked list also has an AT_RISK one.
+    (getOpportunities as any).mockResolvedValue({ dto: { opportunities: [{ id: "hv", type: "HIGH_VALUE" }] }, wasGenerated: false, method: "RULE_BASED" });
+    (getRankedOpportunityCandidates as any).mockResolvedValueOnce([
+      { id: "hv", type: "HIGH_VALUE", leadId: "a0", name: "Top Co", priority: "HIGH", evidence: [], recommendedAction: "x" },
+      { id: "risk", type: "AT_RISK", leadId: "a9", name: "Slipping Co", priority: "MEDIUM", evidence: [{ label: "Decline", value: "40%" }], recommendedAction: "Call them." },
+    ]);
+    const result = await getDashboardInsights(deps, aiProvider, "c1", NOW);
+    expect(result.problems.map((p) => p.title)).toEqual(["Slipping Co"]);
   });
 
   it("maps CROSS_SELL and GROWING_ACCOUNT opportunities into the opportunities list, never problems", async () => {

@@ -59,7 +59,7 @@ export function useCreateSalesRecord() {
 export function useUpdateSalesRecord() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: SalesRecordInput }) =>
+    mutationFn: ({ id, input }: { id: string; input: Partial<SalesRecordInput> }) =>
       apiPut<SalesRecordDTO>(`/sales/${id}`, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["sales"] });

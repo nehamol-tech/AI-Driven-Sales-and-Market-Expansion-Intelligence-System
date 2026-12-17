@@ -13,3 +13,5 @@ export * from "./distributors.js";
 export * from "./optimization.js";
 export * from "./dashboard.js";
 export * from "./fms.js";
+export * from "./kpi-explanations.js";
+export * from "./sales-comparison.js";

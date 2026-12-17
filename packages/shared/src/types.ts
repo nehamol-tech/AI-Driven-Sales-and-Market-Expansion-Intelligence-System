@@ -108,6 +108,80 @@ export interface DashboardOverviewDTO {
   topProduct: MetricValue<{ productId: string; name: string; totalOrderValue: string }>;
   averageOrderValue: MetricValue<string>;
   conversionRate: MetricValue<number>;
+  /** This month so far vs the same calendar dates of last month (India time): the main Sales Growth KPI. */
+  monthToDate: MetricValue<MonthToDateSalesDTO>;
+  dataFreshness: DataFreshnessDTO;
+}
+
+export interface SalesPeriodDTO {
+  /** Inclusive India calendar dates, "YYYY-MM-DD". */
+  from: string;
+  to: string;
+  sales: string;
+  orders: number;
+  /** Rounded rupees; null with no orders. */
+  averageOrderValue: string | null;
+}
+
+export interface MonthToDateSalesDTO {
+  current: SalesPeriodDTO;
+  previous: SalesPeriodDTO;
+  difference: string;
+  /** null when the previous period had no sales (no base for a percentage). */
+  growthPct: number | null;
+  /** Days compared: the 1st of this month to the latest sale date (never past today). */
+  dayCount: number;
+  /** Differs from dayCount only when last month is shorter. */
+  previousDayCount: number;
+  /** The current period ends today, a day still in progress. */
+  includesToday: boolean;
+  /** Today's sales so far (part of the comparison only when includesToday). */
+  today: TodaySoFarDTO;
+}
+
+export interface TodaySoFarDTO {
+  date: string;
+  sales: string;
+  orders: number;
+}
+
+export interface DataFreshnessDTO {
+  /** How a sale is dated across every sales KPI. */
+  saleDateBasis: string;
+  /** India calendar date of the most recent sale on file. */
+  latestSaleDate: string | null;
+  /** When the FMS → database sync last finished successfully in this server process (null: not since start, or auto-sync off). */
+  lastFmsSyncAt: string | null;
+  /** Set when the latest sync attempt failed (figures are then as of lastFmsSyncAt); null once a sync succeeds. */
+  syncError: { at: string; message: string } | null;
+  /** Sheet rows the last successful sync couldn't import, each with the bill number and reason. */
+  rowsNotSynced: number;
+  rowProblems: string[];
+  /** Bills synced with something to complete in the sheet, e.g. a blank Customer Name (counted under a placeholder). */
+  rowNotices: string[];
+  /** The latest sync that changed stored sales (null if none since the server started). */
+  lastImport: FmsImportDTO | null;
+}
+
+export interface FmsImportDTO {
+  at: string;
+  /** Bills newly imported by that sync. */
+  inserted: number;
+  /** Already-imported bills whose amount, date, customer or details changed. */
+  updated: number;
+  /** Bills cancelled (or superseded) by that sync. */
+  cancelled: number;
+  /** Bill Nos. newly imported (first 100). */
+  insertedBills: string[];
+}
+
+/** GET /api/dashboard/sync-status — polled by every page to refresh its data after a sync changes it. */
+export interface FmsSyncStatusDTO {
+  lastSuccessAt: string | null;
+  syncError: { at: string; message: string } | null;
+  lastImport: FmsImportDTO | null;
+  /** What the latest successful sync did (often nothing new). */
+  lastRun: { inserted: number; updated: number; cancelled: number } | null;
 }
 
 export interface ApiErrorResponse {

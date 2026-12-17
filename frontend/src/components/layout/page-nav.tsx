@@ -20,6 +20,7 @@ const SECTION_PATHS = new Set([
   "/market-expansion",
   "/follow-ups",
   "/revenue-analytics",
+  "/sales-growth",
   "/advertising",
   "/distributors",
   "/optimization",

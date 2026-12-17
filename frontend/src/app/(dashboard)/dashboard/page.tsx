@@ -18,18 +18,20 @@ import {
   Users,
   Megaphone,
   Sparkles,
+  Wallet,
 } from "lucide-react";
-import type { BusinessSignalDTO, RevenueBreakdownItem } from "@ai-sales/shared";
+import type { BusinessSignalDTO, KpiKey, RevenueBreakdownItem } from "@ai-sales/shared";
 import { useDashboardOverview } from "@/hooks/use-dashboard";
 import { useDashboardInsights } from "@/hooks/use-dashboard-insights";
 import { useSalesTrend } from "@/hooks/use-sales-trend";
-import { useRevenueAnalytics } from "@/hooks/use-revenue-analytics";
 import { useDistributors } from "@/hooks/use-distributors";
 import { useProducts } from "@/hooks/use-products";
 import { useStates } from "@/hooks/use-states";
 import { useOptimizationRecommendations, useGenerateRecommendations } from "@/hooks/use-optimization";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useOverdueAccounts } from "@/hooks/use-opportunities";
 import { MetricCard } from "@/components/dashboard/metric-card";
+import { KpiExplanationDrawer } from "@/components/dashboard/kpi-explanation-drawer";
 import { FmsDataCard } from "@/components/dashboard/fms-data-card";
 import { CustomerProductOrdersCard } from "@/components/dashboard/fms-orders-card";
 import { RevenueTrendChart } from "@/components/revenue-analytics/revenue-trend-chart";
@@ -49,7 +51,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
-import { cn, formatCurrency, formatNumber, formatPercent } from "@/lib/utils";
+import { DataFreshness } from "@/components/dashboard/data-freshness";
+import { SalesGrowthKpi } from "@/components/dashboard/sales-growth-kpi";
+import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { ApiError } from "@/lib/api-client";
 
 const ALL = "__all__";
@@ -198,9 +202,13 @@ export default function DashboardPage() {
 
   // Whole-company KPIs — never filter-driven.
   const overview = useDashboardOverview();
-  const revenueAnalytics = useRevenueAnalytics();
   const activeDistributors = useDistributors({ status: "ACTIVE", pageSize: 1 });
   const activeProducts = useProducts({ isActive: true, pageSize: 1 });
+  // Same query as the Opportunity Center's overdue card, so the two share one cached request.
+  const overdue = useOverdueAccounts({ page: 1, pageSize: 1 });
+
+  // Which KPI's explanation drawer is open — the explanation is only fetched while open.
+  const [explainKpi, setExplainKpi] = React.useState<KpiKey | null>(null);
 
   // Real, deterministically-detected business signals.
   const insights = useDashboardInsights();
@@ -263,6 +271,19 @@ export default function DashboardPage() {
   const activeProductsMetric = activeProducts.data
     ? ({ status: "ok" as const, value: activeProducts.data.pagination.total })
     : undefined;
+  const overdueMetric =
+    overdue.data?.configured === true
+      ? ({
+          status: "ok" as const,
+          value: { amount: overdue.data.summary.totalOverdueAmount, accounts: overdue.data.summary.accounts },
+        })
+      : undefined;
+  const overdueHint =
+    overdue.data?.configured === false
+      ? "Payment data (FMS) is not connected."
+      : overdue.isError
+        ? "Couldn't load payment data right now."
+        : undefined;
 
   return (
     <div className="space-y-6">
@@ -271,10 +292,13 @@ export default function DashboardPage() {
           AI Sales Expansion Engine
         </p>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Business Growth &amp; Action Center</h1>
+        <div className="mt-1">
+          <DataFreshness freshness={overview.data?.dataFreshness} />
+        </div>
       </div>
 
-      {/* KPI row — always whole-company, never filter-driven */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      {/* KPI row — always whole-company, never filter-driven. Each card opens its explanation. */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label="Total sales"
           icon={DollarSign}
@@ -282,24 +306,23 @@ export default function DashboardPage() {
           metric={overview.data?.totalSales}
           format={(v) => formatCurrency(v)}
           hint="Log sales records to see revenue totals."
+          onClick={() => setExplainKpi("total-sales")}
         />
         <MetricCard
           label="Sales growth"
           icon={TrendingUp}
-          isLoading={revenueAnalytics.isLoading}
-          metric={revenueAnalytics.data?.growthRatePercent}
-          format={(v) => (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1",
-                v >= 0 ? "text-emerald-400" : "text-destructive"
-              )}
-            >
-              {v >= 0 ? <TrendingUp className="h-4 w-4" /> : <TrendingDown className="h-4 w-4" />}
-              {formatPercent(v)}
-            </span>
-          )}
-          hint="Needs at least two months of real sales history to compute."
+          isLoading={overview.isLoading}
+          metric={overview.data?.monthToDate}
+          onClick={() => setExplainKpi("month-to-date")}
+          format={(v) => <SalesGrowthKpi v={v} />}
+          footer={
+            <p className="mt-2 text-xs text-muted-foreground">
+              <Link href="/sales-growth" className="underline underline-offset-2 hover:text-foreground" onClick={(e) => e.stopPropagation()}>
+                Detailed analysis and completed-month growth
+              </Link>
+            </p>
+          }
+          hint="Compares the 1st of this month to the latest sale date with the same dates last month; appears once sales are on file."
         />
         <MetricCard
           label="Active distributors"
@@ -308,6 +331,7 @@ export default function DashboardPage() {
           metric={activeDistributorsMetric}
           format={(v) => formatNumber(v)}
           hint="Add distributors to see coverage."
+          onClick={() => setExplainKpi("active-distributors")}
         />
         <MetricCard
           label="Orders"
@@ -316,6 +340,7 @@ export default function DashboardPage() {
           metric={overview.data?.totalOrders}
           format={(v) => formatNumber(v)}
           hint="Log sales records to see order counts."
+          onClick={() => setExplainKpi("orders")}
         />
         <MetricCard
           label="Products"
@@ -324,8 +349,27 @@ export default function DashboardPage() {
           metric={activeProductsMetric}
           format={(v) => formatNumber(v)}
           hint="Add active products to your catalog."
+          onClick={() => setExplainKpi("products")}
+        />
+        <MetricCard
+          label="Overdue bills"
+          icon={Wallet}
+          isLoading={overdue.isLoading}
+          metric={overdueMetric}
+          format={(v) => (
+            <span className="text-destructive">
+              {formatCurrency(v.amount)}
+              <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                across {formatNumber(v.accounts)} customer{v.accounts === 1 ? "" : "s"}
+              </span>
+            </span>
+          )}
+          hint={overdueHint}
+          onClick={() => setExplainKpi("overdue-bills")}
         />
       </div>
+
+      <KpiExplanationDrawer kpi={explainKpi} onClose={() => setExplainKpi(null)} />
 
       {/* Problems / Opportunities */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

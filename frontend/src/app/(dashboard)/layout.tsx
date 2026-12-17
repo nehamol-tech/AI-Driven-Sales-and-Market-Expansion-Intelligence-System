@@ -7,6 +7,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { PageNav } from "@/components/layout/page-nav";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useSyncAutoRefresh } from "@/hooks/use-sync-status";
 
 export default function DashboardLayout({
   children,
@@ -16,6 +17,8 @@ export default function DashboardLayout({
   const { user, isLoading } = useAuth();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  // Refreshes every page's data when an FMS sync brings in new or changed bills.
+  useSyncAutoRefresh(!!user);
 
   React.useEffect(() => {
     if (!isLoading && !user) {

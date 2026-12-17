@@ -103,6 +103,14 @@ describe("detectFulfilmentLayout", () => {
     expect(result).toEqual({ ok: false, problems: [expect.stringContaining("No header row")] });
   });
 
+  it("points at a renamed Bill No. heading when the header row has Timestamp but no Bill No.", () => {
+    const result = detectFulfilmentLayout([row({ 0: "What" }), row({ 0: "Timestamp", 1: "Bill Amount", 2: "Customer Name", 3: "Bill Amount" })]);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.problems[1]).toContain("Sheet row 3 looks like the header row");
+    expect(result.problems[1]).toContain('"Bill Amount" appears more than once — a "Bill No." heading may have been renamed');
+  });
+
   it("fails with the missing column named when a required order column is absent", () => {
     const headers = [...HEADERS];
     headers[3] = "Products";

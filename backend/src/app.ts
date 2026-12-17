@@ -24,6 +24,20 @@ import distributorsRoutes from "./modules/distributors/distributors.routes.js";
 import optimizationRoutes from "./modules/optimization/optimization.routes.js";
 import fmsRoutes from "./modules/fms/fms.routes.js";
 
+/**
+ * CORS_ORIGIN is one origin or a comma-separated list, e.g.
+ * "http://localhost:3000,http://localhost:3002" — Next.js moves to the next
+ * free port when 3000 is taken, and a browser on an unlisted origin can't
+ * call the API at all (the app then shows "Could not reach the server").
+ */
+export function parseCorsOrigins(value: string): string | string[] {
+  const origins = value
+    .split(",")
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return origins.length === 1 ? origins[0] : origins;
+}
+
 export function createApp(): Application {
   const app = express();
 
@@ -33,7 +47,7 @@ export function createApp(): Application {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.CORS_ORIGIN,
+      origin: parseCorsOrigins(env.CORS_ORIGIN),
       credentials: true,
     }),
   );

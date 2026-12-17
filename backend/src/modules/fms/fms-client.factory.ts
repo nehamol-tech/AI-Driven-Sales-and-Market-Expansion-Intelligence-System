@@ -3,6 +3,7 @@ import { FmsApiClient, type FetchFmsDataParams, type FmsClient } from "./fms.cli
 import { CachedFmsClient } from "./fms-cache.js";
 import { FmsPagedApiClient } from "./fms-paged.client.js";
 import { FULFILMENT_FETCH_LIMIT, FULFILMENT_SHEET_NAME } from "./fms-fulfilment.service.js";
+import { HISTORY_FETCH_LIMIT, HISTORY_SHEET_NAME } from "./fms-order-history-sync.service.js";
 import {
   CUSTOMER_CODE_FETCH_LIMIT,
   CUSTOMER_CODE_SHEET_NAME,
@@ -82,4 +83,8 @@ export const FMS_WARM_REQUESTS: FetchFmsDataParams[] = [
   // Opportunity Center → Overdue (opportunities/overdue.service.ts).
   { sheet: OVERDUE_SHEET_NAME, limit: OVERDUE_FETCH_LIMIT },
   { sheet: CUSTOMER_CODE_SHEET_NAME, limit: CUSTOMER_CODE_FETCH_LIMIT },
+  // Dashboard → "Month to date" explanation's sheet-vs-database check
+  // (dashboard/sales-reconciliation.ts). Same sheet/limit as the history sync
+  // (fms-order-history-sync.service.ts), which reads it uncached.
+  { sheet: HISTORY_SHEET_NAME, limit: HISTORY_FETCH_LIMIT },
 ];

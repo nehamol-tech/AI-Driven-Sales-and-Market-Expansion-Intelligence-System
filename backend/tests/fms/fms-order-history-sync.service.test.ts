@@ -546,3 +546,33 @@ describe("syncFmsOrderHistory — negative adjustment rows", () => {
     expect(deps.salesRecords[0].orderValue).toBe("50315.00");
   });
 });
+
+describe("syncFmsOrderHistory — blank Customer Name", () => {
+  const blank = () => fmsResponseRow({ "Bill No.": 3952, "टाइमस्टैम्प": "2026-12-04 12:47:03", "Customer Name": "", "Bill Amount": 24892, "Dispatched Date": "2026-12-04 00:00:00" });
+
+  it("counts the bill once under a labelled placeholder, creates no customer account, and reports it", async () => {
+    const { prisma, salesRecords, accounts } = makeFakeDeps();
+    const result = await syncFmsOrderHistory(prisma as any, makeFakeClient([blank()]), "c1");
+    expect(result).toMatchObject({ rowsSynced: 1, rowsFailed: 0, customerNameMissing: ["3952"] });
+    expect(result.errors).toEqual([]);
+    expect(salesRecords).toHaveLength(1);
+    expect(salesRecords[0]).toMatchObject({ customerName: "Customer name missing (Bill No. 3952)", orderValue: "24892.00", accountId: null, externalRef: "3952|2026-12-04 12:47:03" });
+    expect(accounts).toHaveLength(0);
+
+    // A second run changes nothing — no duplicate.
+    const again = await syncFmsOrderHistory(prisma as any, makeFakeClient([blank()]), "c1");
+    expect(again).toMatchObject({ rowsSynced: 0, rowsUpdated: 0, rowsSkippedDuplicate: 1 });
+    expect(salesRecords).toHaveLength(1);
+  });
+
+  it("renames the same record to the real customer once the name is filled in the sheet", async () => {
+    const { prisma, salesRecords, accounts } = makeFakeDeps();
+    await syncFmsOrderHistory(prisma as any, makeFakeClient([blank()]), "c1");
+    const filled = fmsResponseRow({ "Bill No.": 3952, "टाइमस्टैम्प": "2026-12-04 12:47:03", "Customer Name": "Annai Tools", "Bill Amount": 24892, "Dispatched Date": "2026-12-04 00:00:00" });
+    const result = await syncFmsOrderHistory(prisma as any, makeFakeClient([filled]), "c1");
+    expect(result).toMatchObject({ rowsSynced: 0, rowsUpdated: 1, customerNameMissing: [] });
+    expect(salesRecords).toHaveLength(1);
+    expect(salesRecords[0].customerName).toBe("Annai Tools");
+    expect(salesRecords[0].accountId).toBe(accounts[0].id);
+  });
+});

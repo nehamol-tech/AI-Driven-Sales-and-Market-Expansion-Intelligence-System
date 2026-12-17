@@ -3,6 +3,8 @@ import type { FmsOrderHistorySyncResult } from "../../src/modules/fms/fms-order-
 
 const syncFmsOrderHistory = vi.fn();
 vi.mock("../../src/modules/fms/fms-order-history-sync.service.js", () => ({
+  HISTORY_SHEET_NAME: "FMS Response",
+  HISTORY_FETCH_LIMIT: 10000,
   syncFmsOrderHistory: (...args: unknown[]) => syncFmsOrderHistory(...args),
   syncChangedData: (r: FmsOrderHistorySyncResult) => !r.dryRun && r.rowsSynced + r.rowsUpdated + r.rowsRenumbered + r.rowsMarkedCancelled + r.rowsSuperseded > 0,
 }));
@@ -11,7 +13,7 @@ vi.mock("../../src/modules/audit/audit.service.js", () => ({ logAudit: (...args:
 const clearOpportunitiesCache = vi.fn();
 vi.mock("../../src/modules/opportunities/opportunities.service.js", () => ({ clearOpportunitiesCache: () => clearOpportunitiesCache() }));
 
-const { runFmsHistorySyncExclusive, runAutoSyncOnce, startFmsAutoSync, resolveAutoSyncCompanyId, FmsSyncInProgressError } = await import(
+const { runFmsHistorySyncExclusive, runAutoSyncOnce, startFmsAutoSync, resolveAutoSyncCompanyId, FmsSyncInProgressError, getFmsSyncStatus, resetFmsSyncStatus } = await import(
   "../../src/modules/fms/fms-auto-sync.js"
 );
 
@@ -35,6 +37,7 @@ function result(overrides: Partial<FmsOrderHistorySyncResult> = {}): FmsOrderHis
     rowsAlreadyCancelled: 0,
     rowsCancelledNotImported: 0,
     rowsMissingFromSheet: 0,
+    customerNameMissing: [],
     errors: [],
     accountsCreated: 0,
     accountsResolved: 0,
@@ -113,6 +116,40 @@ describe("runFmsHistorySyncExclusive", () => {
   });
 });
 
+describe("getFmsSyncStatus", () => {
+  beforeEach(() => resetFmsSyncStatus());
+
+  it("records the last success and the sheet rows that couldn't be synced", async () => {
+    syncFmsOrderHistory.mockResolvedValue(result({ rowsFailed: 1, errors: ['Bill No. 3952: Missing required field: "Customer Name"'] }));
+    await runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() });
+    const s = getFmsSyncStatus();
+    expect(s.lastSuccessAt).toBeInstanceOf(Date);
+    expect(s.lastFailure).toBeNull();
+    expect(s.rowsNotSynced).toBe(1);
+    expect(s.rowProblems).toEqual(['Bill No. 3952: Missing required field: "Customer Name"']);
+  });
+
+  it("records a failure, keeps the last success, and clears the failure on the next success", async () => {
+    syncFmsOrderHistory.mockResolvedValue(result());
+    await runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() });
+    const okAt = getFmsSyncStatus().lastSuccessAt;
+
+    syncFmsOrderHistory.mockRejectedValue(new Error("FMS API responded with HTTP 500"));
+    await expect(runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() })).rejects.toThrow("HTTP 500");
+    expect(getFmsSyncStatus().lastFailure?.message).toBe("FMS API responded with HTTP 500");
+    expect(getFmsSyncStatus().lastSuccessAt).toBe(okAt);
+
+    syncFmsOrderHistory.mockResolvedValue(result());
+    await runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() });
+    expect(getFmsSyncStatus().lastFailure).toBeNull();
+  });
+
+  it("doesn't count a run refused because another is in progress as a failure", async () => {
+    await expect(runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock(false) })).rejects.toBeInstanceOf(FmsSyncInProgressError);
+    expect(getFmsSyncStatus().lastFailure).toBeNull();
+  });
+});
+
 describe("runAutoSyncOnce", () => {
   it("never throws, and audits only runs that changed data", async () => {
     syncFmsOrderHistory.mockResolvedValue(result());
@@ -177,5 +214,53 @@ describe("resolveAutoSyncCompanyId", () => {
 
   it("returns null when several companies exist and none is configured", async () => {
     expect(await resolveAutoSyncCompanyId(deps([{ id: "c1" }, { id: "c2" }]), undefined)).toBeNull();
+  });
+});
+
+describe("getFmsSyncStatus notices", () => {
+  it("lists bills counted without a Customer Name so they can be completed in the sheet", async () => {
+    resetFmsSyncStatus();
+    syncFmsOrderHistory.mockResolvedValue(result({ customerNameMissing: ["3952"] }));
+    await runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() });
+    expect(getFmsSyncStatus().rowNotices).toEqual(['Bill No. 3952: Customer Name is blank in the FMS sheet — counted as "Customer name missing (Bill No. 3952)" until it\'s filled in']);
+    expect(getFmsSyncStatus().rowsNotSynced).toBe(0);
+  });
+});
+
+describe("getFmsSyncStatus imports", () => {
+  it("remembers the last run that imported bills, and isn't reset by later runs that change nothing", async () => {
+    resetFmsSyncStatus();
+    syncFmsOrderHistory.mockResolvedValue(result({ rowsSynced: 2, changes: { inserted: ["4001", "4002"], updated: [], renumbered: [], cancelled: [], superseded: [], missingFromSheet: [] } }));
+    await runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() });
+    const first = getFmsSyncStatus().lastDataChange;
+    expect(first).toMatchObject({ inserted: 2, updated: 0, cancelled: 0, insertedBills: ["4001", "4002"] });
+    expect(getFmsSyncStatus().lastRun).toEqual({ inserted: 2, updated: 0, cancelled: 0 });
+
+    syncFmsOrderHistory.mockResolvedValue(result());
+    await runFmsHistorySyncExclusive(client, "c1", { prisma, lock: fakeLock() });
+    expect(getFmsSyncStatus().lastDataChange).toBe(first);
+    expect(getFmsSyncStatus().lastRun).toEqual({ inserted: 0, updated: 0, cancelled: 0 });
+  });
+});
+
+describe("loadLastImportFromDatabase", () => {
+  it("rebuilds the last import from the newest batch of FMS records", async () => {
+    const { loadLastImportFromDatabase } = await import("../../src/modules/fms/fms-auto-sync.js");
+    const newest = new Date("2026-12-07T06:20:00Z");
+    let where: any;
+    const db = {
+      salesRecord: {
+        aggregate: async () => ({ _max: { createdAt: newest } }),
+        findMany: async (args: any) => {
+          where = args.where;
+          return [{ externalRef: "4001|2026-12-07 10:00:00" }, { externalRef: "4002|2026-12-07 10:05:00" }];
+        },
+      },
+    } as any;
+    const last = await loadLastImportFromDatabase(db, "c1");
+    expect(last).toEqual({ at: newest, inserted: 2, updated: 0, cancelled: 0, insertedBills: ["4001", "4002"] });
+    expect(where).toEqual({ companyId: "c1", source: "FMS_SYNC", createdAt: { gt: new Date("2026-12-07T06:15:00Z") } });
+    const none = { salesRecord: { aggregate: async () => ({ _max: { createdAt: null } }), findMany: async () => [] } } as any;
+    expect(await loadLastImportFromDatabase(none, "c1")).toBeNull();
   });
 });

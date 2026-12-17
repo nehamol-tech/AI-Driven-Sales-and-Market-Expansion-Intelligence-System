@@ -11,6 +11,10 @@ interface MetricCardProps<T> {
   isLoading?: boolean;
   hint?: string;
   className?: string;
+  /** Makes the whole card a button (e.g. to open the KPI explanation). */
+  onClick?: () => void;
+  /** Small print under the value (e.g. which periods are compared); shown only with a value. */
+  footer?: React.ReactNode;
 }
 
 export function MetricCard<T>({
@@ -21,9 +25,33 @@ export function MetricCard<T>({
   isLoading,
   hint,
   className,
+  onClick,
+  footer,
 }: MetricCardProps<T>) {
+  const interactive = onClick !== undefined;
   return (
-    <Card className={cn("overflow-hidden", className)}>
+    <Card
+      className={cn(
+        "overflow-hidden",
+        interactive &&
+          "group cursor-pointer transition-colors hover:border-primary/50 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
+      {...(interactive
+        ? {
+            role: "button",
+            tabIndex: 0,
+            "aria-label": `Explain ${label}`,
+            onClick,
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick();
+              }
+            },
+          }
+        : {})}
+    >
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium text-muted-foreground">
           {label}
@@ -34,9 +62,12 @@ export function MetricCard<T>({
         {isLoading ? (
           <div className="h-8 w-24 animate-pulse rounded bg-muted" />
         ) : metric?.status === "ok" ? (
-          <div className="text-3xl font-semibold tracking-tight">
-            {format(metric.value)}
-          </div>
+          <>
+            <div className="text-3xl font-semibold tracking-tight">
+              {format(metric.value)}
+            </div>
+            {footer}
+          </>
         ) : (
           <div>
             <div className="text-lg font-medium text-muted-foreground">
@@ -47,6 +78,11 @@ export function MetricCard<T>({
             ) : null}
           </div>
         )}
+        {interactive ? (
+          <p className="mt-2 text-xs font-medium text-primary opacity-70 transition-opacity group-hover:opacity-100">
+            Why this number? →
+          </p>
+        ) : null}
       </CardContent>
     </Card>
   );

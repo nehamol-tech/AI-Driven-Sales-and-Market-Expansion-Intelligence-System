@@ -13,6 +13,8 @@ export function useRevenueAnalytics() {
     queryKey: [REVENUE_ANALYTICS_KEY],
     queryFn: () => apiGet<RevenueAnalyticsDTO>("/revenue-analytics"),
     staleTime: 30_000,
+    // Matches the 5-minute FMS sync; the server recomputes only after a sync changed data.
+    refetchInterval: 5 * 60_000,
   });
 }
 

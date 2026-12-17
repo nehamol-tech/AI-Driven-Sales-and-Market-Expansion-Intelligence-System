@@ -367,6 +367,21 @@ export async function getOpportunities(deps: OpportunitiesPrismaDeps, aiProvider
   };
 }
 
+/**
+ * Every detected opportunity of today's cached generation, ranked — not just
+ * the top `limit` that get narrated. Same snapshot as getOpportunities'
+ * counts, no extra AI calls. Narrated entries use their narrated action.
+ */
+export async function getRankedOpportunityCandidates(
+  deps: OpportunitiesPrismaDeps,
+  aiProvider: AIProvider,
+  params: { companyId: string; now?: Date },
+): Promise<(OpportunityCandidate & { recommendedAction: string })[]> {
+  const { dto } = await getOpportunities(deps, aiProvider, { companyId: params.companyId, limit: OPPORTUNITIES_DEFAULT_LIMIT, force: false, now: params.now });
+  const narrated = new Map(dto.opportunities.map((o) => [o.id, o.recommendedAction]));
+  return (cache.get(params.companyId)?.ranked ?? []).map((c) => ({ ...c, recommendedAction: narrated.get(c.id) ?? c.ruleBasedRecommendedAction }));
+}
+
 /* -------------------------------------------------------------------------
  * Per-card detail lists — every opportunity behind one Opportunity Center
  * card, paged server-side. Reads the SAME cached generation that produced

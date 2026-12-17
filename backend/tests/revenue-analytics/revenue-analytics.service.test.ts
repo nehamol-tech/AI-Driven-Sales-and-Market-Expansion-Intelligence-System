@@ -16,6 +16,7 @@ import {
   MIN_ORDERS_FOR_GROWTH_PCT,
   FORECAST_HORIZON_MONTHS,
   TOP_BREAKDOWN_LIMIT,
+  toGrowthBasis,
   type RevenueAnalyticsPrismaDeps,
 } from "../../src/modules/revenue-analytics/revenue-analytics.service.js";
 import type { RevenueAnalyticsEvidence } from "../../src/modules/revenue-analytics/revenue-analytics.prompt.js";
@@ -144,29 +145,89 @@ describe("computeLinearForecast", () => {
  * ---------------------------------------------------------------------- */
 
 describe("computeGrowthRate", () => {
-  function months(revenues: number[]): { monthKey: string; revenue: number }[] {
-    return revenues.map((revenue, i) => ({ monthKey: `2026-${String(i + 1).padStart(2, "0")}`, revenue }));
+  // 4 Dec 2026, 10:00 IST — December is in progress; Oct–Nov are the completed months of Q4.
+  const DEC_4 = new Date("2026-12-04T04:30:00Z");
+  function series(from: string, revenues: number[]): { monthKey: string; revenue: number; orderCount: number }[] {
+    const [y, m] = from.split("-").map(Number);
+    return revenues.map((revenue, i) => {
+      const d = new Date(Date.UTC(y, m - 1 + i, 1));
+      return { monthKey: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`, revenue, orderCount: revenue > 0 ? 1 : 0 };
+    });
   }
 
-  it("returns insufficient_data below 6 months", () => {
-    expect(computeGrowthRate(months([1, 2, 3, 4, 5]))).toEqual({ status: "insufficient_data" });
+  it("compares the completed months of the latest quarter with the full quarter before, never the month in progress", () => {
+    // Jul–Sep avg 100; Oct–Nov avg 150; December (partial, 10) must not count.
+    const result = computeGrowthRate(series("2026-07", [100, 100, 100, 150, 150, 10]), DEC_4);
+    expect(result.status).toBe("ok");
+    if (result.status !== "ok") return;
+    expect(result.value).toBe(50);
+    expect(result.recentMonths.map((m) => m.monthKey)).toEqual(["2026-10", "2026-11"]);
+    expect(result.priorMonths.map((m) => m.monthKey)).toEqual(["2026-07", "2026-08", "2026-09"]);
+    expect(result.recentAvg).toBe(150);
+    expect(result.priorAvg).toBe(100);
   });
 
-  it("computes the correct percentage for a known 6-month series", () => {
-    // prior 3 (months 1-3): avg = (100+100+100)/3 = 100. recent 3 (months 4-6): avg = (150+150+150)/3 = 150.
-    // growth = (150-100)/100 * 100 = 50%.
-    const result = computeGrowthRate(months([100, 100, 100, 150, 150, 150]));
-    expect(result).toEqual({ status: "ok", value: 50 });
+  it("reproduces the live Oct–Nov vs Jul–Sep 2026 figures", () => {
+    const result = computeGrowthRate(series("2026-07", [20270006, 19410801, 17769753, 15156575, 17750362, 3304785]), DEC_4);
+    expect(result).toMatchObject({ status: "ok", value: -14.1 });
   });
 
-  it("priorAvg === 0 and recentAvg === 0 -> 0% growth (no divide-by-zero)", () => {
-    const result = computeGrowthRate(months([0, 0, 0, 0, 0, 0]));
-    expect(result).toEqual({ status: "ok", value: 0 });
+  it("uses all three months of a quarter once it has closed", () => {
+    const jan2 = new Date("2027-01-02T04:30:00Z");
+    const result = computeGrowthRate(series("2026-07", [100, 100, 100, 120, 120, 120, 5]), jan2);
+    expect(result).toMatchObject({ status: "ok", value: 20 });
+    if (result.status === "ok") expect(result.recentMonths.map((m) => m.monthKey)).toEqual(["2026-10", "2026-11", "2026-12"]);
   });
 
-  it("priorAvg === 0 and recentAvg > 0 -> +100% growth (no divide-by-zero, unambiguous 'from nothing' signal)", () => {
-    const result = computeGrowthRate(months([0, 0, 0, 100, 100, 100]));
-    expect(result).toEqual({ status: "ok", value: 100 });
+  it("uses India time: an order on the 1st at IST midnight belongs to that month", () => {
+    // 1 Oct 2026 00:00 IST is 30 Sep 18:30 UTC — must land in October, not September.
+    const monthly = aggregateMonthlyRevenue([
+      { date: new Date("2026-06-30T18:30:00Z"), orderValue: 100 },
+      { date: new Date("2026-07-31T18:30:00Z"), orderValue: 100 },
+      { date: new Date("2026-08-31T18:30:00Z"), orderValue: 100 },
+      { date: new Date("2026-09-30T18:30:00Z"), orderValue: 300 },
+      { date: new Date("2026-10-31T18:30:00Z"), orderValue: 0 },
+    ] as any);
+    expect(monthly.map((m) => m.monthKey)).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
+    expect(computeGrowthRate(monthly, DEC_4)).toMatchObject({ status: "ok", value: 50 });
+  });
+
+  it("counts a month with no orders inside the history as ₹0", () => {
+    const monthly = series("2026-07", [100, 100, 100, 150, 0]).filter((m) => m.monthKey !== "2026-11");
+    expect(computeGrowthRate(monthly, DEC_4)).toMatchObject({ status: "ok", value: -25 });
+  });
+
+  it("returns insufficient_data when history doesn't reach back to the start of the earlier quarter", () => {
+    expect(computeGrowthRate(series("2026-08", [100, 100, 150, 150]), DEC_4).status).toBe("insufficient_data");
+    expect(computeGrowthRate([], DEC_4).status).toBe("insufficient_data");
+  });
+
+  it("returns insufficient_data when the earlier quarter had no sales (no base for a percentage)", () => {
+    expect(computeGrowthRate(series("2026-07", [0, 0, 0, 100, 100]), DEC_4).status).toBe("insufficient_data");
+  });
+});
+
+describe("toGrowthBasis", () => {
+  it("reports the month in progress separately, with the date of the latest order", () => {
+    const now = new Date("2026-12-04T04:30:00Z");
+    const monthly = [
+      { monthKey: "2026-07", revenue: 100, orderCount: 1 },
+      { monthKey: "2026-08", revenue: 100, orderCount: 1 },
+      { monthKey: "2026-09", revenue: 100, orderCount: 1 },
+      { monthKey: "2026-10", revenue: 150, orderCount: 2 },
+      { monthKey: "2026-11", revenue: 150, orderCount: 2 },
+      { monthKey: "2026-12", revenue: 40, orderCount: 3 },
+    ];
+    const basis = toGrowthBasis(computeGrowthRate(monthly, now), monthly, now, new Date("2026-12-03T18:30:00Z"));
+    expect(basis).toMatchObject({
+      recentAverage: "150",
+      priorAverage: "100",
+      ongoingMonth: { monthKey: "2026-12", revenue: "40", orderCount: 3, throughDate: "2026-12-04" },
+    });
+  });
+
+  it("is null when growth can't be computed", () => {
+    expect(toGrowthBasis({ status: "insufficient_data", reason: "x" }, [], new Date(), null)).toBeNull();
   });
 });
 

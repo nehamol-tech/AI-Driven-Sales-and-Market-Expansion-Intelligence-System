@@ -30,6 +30,8 @@ export interface FmsBillAdjustment {
 
 export interface NormalizedFmsOrder {
   customerName: string;
+  /** The sheet's Customer Name was blank; `customerName` is the missingCustomerLabel placeholder. */
+  customerNameMissing: boolean;
   /** Decimal-string form of the whole bill's "Bill Amount" — the WHOLE order's value, never split across product lines. */
   orderValue: string;
   date: Date;
@@ -42,6 +44,28 @@ export interface NormalizedFmsOrder {
    */
   externalRef: string;
   metadata: { fms: FmsOrderMetadata };
+}
+
+/** Prefix of the placeholder name a bill gets while its Customer Name is blank in the sheet. */
+export const MISSING_CUSTOMER_PREFIX = "Customer name missing (Bill No. ";
+
+/** "Customer name missing (Bill No. 3952)": counts the bill without inventing a customer. */
+export function missingCustomerLabel(billNo: string): string {
+  return `${MISSING_CUSTOMER_PREFIX}${billNo})`;
+}
+
+/** Whether a stored customer name is the missingCustomerLabel placeholder, not a real customer. */
+export function isMissingCustomerLabel(name: string | null | undefined): boolean {
+  return typeof name === "string" && name.startsWith(MISSING_CUSTOMER_PREFIX);
+}
+
+export interface NormalizeFmsOrderOptions {
+  /**
+   * Accept a row whose Customer Name is blank under missingCustomerLabel
+   * instead of failing it, so its sale is still counted. Every other field
+   * stays required.
+   */
+  allowMissingCustomerName?: boolean;
 }
 
 export type NormalizeFmsOrderResult =
@@ -87,7 +111,8 @@ function readFirstPresentKey(row: FmsRawRow, keys: string[]): string {
  * normalizeSalesCsvRow: same "Number()+isFinite+non-negative" convention for
  * the money field, same "new Date()+isNaN" convention for the date field).
  *
- * Required (fail the row if missing/invalid): Customer Name, Bill Amount,
+ * Required (fail the row if missing/invalid): Customer Name (unless
+ * `allowMissingCustomerName`, which labels it instead), Bill Amount,
  * Dispatched Date (all persisted to a real SalesRecord column), plus Bill
  * No. and टाइमस्टैम्प (needed to build a stable externalRef — without both,
  * no deterministic identity can be formed, so the row cannot be safely
@@ -97,7 +122,7 @@ function readFirstPresentKey(row: FmsRawRow, keys: string[]): string {
  * Taken, Dispatched By, PDC Cheque Date — these go into `metadata` exactly
  * as received, even if empty.
  */
-export function normalizeFmsOrderRow(row: FmsRawRow): NormalizeFmsOrderResult {
+export function normalizeFmsOrderRow(row: FmsRawRow, options: NormalizeFmsOrderOptions = {}): NormalizeFmsOrderResult {
   const fail = (message: string): NormalizeFmsOrderResult => ({ success: false, message });
 
   const billNo = cellToString(row[BILL_NO_KEY]).trim();
@@ -110,10 +135,12 @@ export function normalizeFmsOrderRow(row: FmsRawRow): NormalizeFmsOrderResult {
     return fail(`Missing required field: "${TIMESTAMP_KEY}" (needed to build a stable source identity)`);
   }
 
-  const customerName = cellToString(row[CUSTOMER_NAME_KEY]).trim();
-  if (!customerName) {
+  const sheetCustomerName = cellToString(row[CUSTOMER_NAME_KEY]).trim();
+  if (!sheetCustomerName && !options.allowMissingCustomerName) {
     return fail(`Missing required field: "${CUSTOMER_NAME_KEY}"`);
   }
+  const customerNameMissing = !sheetCustomerName;
+  const customerName = customerNameMissing ? missingCustomerLabel(billNo) : sheetCustomerName;
 
   const billAmountRaw = row[BILL_AMOUNT_KEY];
   const billAmountStr = cellToString(billAmountRaw).trim();
@@ -141,7 +168,8 @@ export function normalizeFmsOrderRow(row: FmsRawRow): NormalizeFmsOrderResult {
     fms: {
       billNo,
       timestamp,
-      customerName,
+      // Exactly as in the sheet (blank stays blank), so filling it in later is seen as a change.
+      customerName: sheetCustomerName,
       productAndQty: readFirstPresentKey(row, PRODUCT_AND_QTY_KEYS),
       orderTaken: cellToString(row[ORDER_TAKEN_KEY]),
       dispatchedBy: cellToString(row[DISPATCHED_BY_KEY]),
@@ -151,7 +179,7 @@ export function normalizeFmsOrderRow(row: FmsRawRow): NormalizeFmsOrderResult {
     },
   };
 
-  return { success: true, data: { customerName, orderValue, date, externalRef, metadata } };
+  return { success: true, data: { customerName, customerNameMissing, orderValue, date, externalRef, metadata } };
 }
 
 /**

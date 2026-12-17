@@ -34,12 +34,35 @@ export interface PipelineFunnelStageDTO {
   count: number;
 }
 
+/** One calendar month of sales (India time). `revenue` is a rounded decimal string. */
+export interface SalesMonthDTO {
+  monthKey: string; // "YYYY-MM"
+  revenue: string;
+  orderCount: number;
+}
+
+/**
+ * What the sales growth rate compares: average monthly sales of the completed
+ * months of the latest quarter vs the full quarter before it. The current,
+ * unfinished month is never part of the rate — it is reported separately.
+ */
+export interface SalesGrowthBasisDTO {
+  recentMonths: SalesMonthDTO[];
+  priorMonths: SalesMonthDTO[];
+  recentAverage: string;
+  priorAverage: string;
+  /** The month in progress (India time), shown alongside but excluded from the rate. */
+  ongoingMonth: (SalesMonthDTO & { throughDate: string }) | null;
+}
+
 export interface RevenueAnalyticsDTO {
   generatedAt: string;
   series: RevenueMonthPoint[]; // real months ascending, then `forecastMonths` projected points appended (empty forecast tail if insufficient data)
   monthsOfHistory: number; // count of real months with at least one order
   forecastMonths: number; // 0 if insufficient data, else FORECAST_HORIZON_MONTHS
   growthRatePercent: MetricValue<number>;
+  /** null when growthRatePercent is insufficient_data. */
+  growthBasis: SalesGrowthBasisDTO | null;
   totalRevenueAllTime: string;
   byState: RevenueBreakdownItem[];
   byIndustry: RevenueBreakdownItem[];

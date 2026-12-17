@@ -8,6 +8,7 @@
     "dev:backend": "pnpm build:shared && pnpm --filter backend dev",
     "dev:frontend": "pnpm build:shared && pnpm --filter frontend dev",
     "build": "pnpm build:shared && pnpm --filter backend build && pnpm --filter frontend build",
+    "start": "pnpm --parallel --filter backend --filter frontend start",
     "lint": "pnpm --filter backend lint && pnpm --filter frontend lint",
     "typecheck": "pnpm build:shared && pnpm --filter backend typecheck && pnpm --filter frontend typecheck",
     "test": "pnpm build:shared && pnpm --filter backend test",

@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { BusinessSignalDTO, DashboardInsightsDTO, DailyPriorityLevel } from "@ai-sales/shared";
 import type { AIProvider } from "../../lib/ai/ai-provider.interface.js";
-import { getOpportunities } from "../opportunities/opportunities.service.js";
-import { OPPORTUNITIES_DEFAULT_LIMIT } from "../opportunities/opportunities.schema.js";
+import { getRankedOpportunityCandidates } from "../opportunities/opportunities.service.js";
 import { getMarketExpansionSummary } from "../market-expansion/market-expansion.service.js";
 import { MARKET_EXPANSION_DEFAULT_LIMIT } from "../market-expansion/market-expansion.schema.js";
 import { getDistributorExpansionSummary, type DistributorExpansionPrismaDeps } from "../distributors/distributor-expansion.service.js";
@@ -318,7 +317,9 @@ function breakdownSignal(
  */
 export async function getDashboardInsights(deps: DashboardInsightsPrismaDeps, aiProvider: AIProvider, companyId: string, now: Date = new Date()): Promise<DashboardInsightsDTO> {
   const [opportunitiesResult, marketResult, distributorResult, advertisingResult, revenueResult] = await Promise.all([
-    getOpportunities(deps, aiProvider, { companyId, limit: OPPORTUNITIES_DEFAULT_LIMIT, force: false, now }),
+    // Every detected opportunity, not just the top few by score (usually all HIGH_VALUE), so
+    // at-risk and growing accounts reach "Problems to fix" / "Growth opportunities".
+    getRankedOpportunityCandidates(deps, aiProvider, { companyId, now }),
     getMarketExpansionSummary(deps, aiProvider, { companyId, limit: MARKET_EXPANSION_DEFAULT_LIMIT, force: false, now }),
     getDistributorExpansionSummary(deps, aiProvider, { companyId, force: false, now }),
     getAdvertisingAnalytics(deps, aiProvider, { companyId, force: false, now }),
@@ -328,7 +329,7 @@ export async function getDashboardInsights(deps: DashboardInsightsPrismaDeps, ai
   const problemCandidates: RankedCandidate[] = [];
   const opportunityCandidates: RankedCandidate[] = [];
 
-  for (const o of opportunitiesResult.dto.opportunities) {
+  for (const o of opportunitiesResult) {
     if (o.type === "AT_RISK") {
       problemCandidates.push(accountSignalFromOpportunity(o));
     } else if (o.type === "CROSS_SELL" || o.type === "GROWING_ACCOUNT") {

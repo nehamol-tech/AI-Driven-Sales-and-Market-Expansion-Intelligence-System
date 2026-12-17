@@ -8,7 +8,10 @@ import { clearDistributorExpansionCache } from "../distributors/distributor-expa
 import { clearMarketExpansionCache } from "../market-expansion/market-expansion.service.js";
 import { clearOpportunitiesCache } from "../opportunities/opportunities.service.js";
 import { clearRevenueAnalyticsCache } from "../revenue-analytics/revenue-analytics.service.js";
+import { missingCustomerLabel } from "./fms-order-sync.util.js";
 import { clearSalesAgentCache } from "../sales-agent/sales-agent.service.js";
+import { clearKpiExplanationCache } from "../dashboard/kpi-explanation.service.js";
+import { clearComparablePeriodCache } from "../dashboard/sales-comparison.service.js";
 import type { FmsClient } from "./fms.client.js";
 import { getFmsClient } from "./fms-client.factory.js";
 import { syncChangedData, syncFmsOrderHistory, type FmsOrderHistorySyncResult } from "./fms-order-history-sync.service.js";
@@ -78,9 +81,63 @@ export function clearSalesDerivedCaches(): void {
   clearMarketExpansionCache();
   clearDistributorExpansionCache();
   clearAdvertisingAnalyticsCache();
+  clearKpiExplanationCache();
+  clearComparablePeriodCache();
 }
 
 let running = false;
+let lastSyncFinishedAt: Date | null = null;
+/** The most recent run's failure, cleared by the next successful run — so a broken sync is shown, not just logged. */
+let lastSyncFailure: { at: Date; message: string } | null = null;
+/** Sheet rows the last successful run couldn't sync (missing/invalid fields), with the sync's own reasons. */
+let lastRowProblems: { count: number; messages: string[] } = { count: 0, messages: [] };
+let lastRowNotices: string[] = [];
+/** The latest run that changed stored sales (new, changed or cancelled bills). */
+let lastDataChange: FmsDataChange | null = null;
+/** What the latest successful run did, even when it changed nothing. */
+let lastRun: { inserted: number; updated: number; cancelled: number } | null = null;
+
+export interface FmsDataChange {
+  at: Date;
+  inserted: number;
+  updated: number;
+  cancelled: number;
+  /** Bill Nos. newly imported by that run (first 100). */
+  insertedBills: string[];
+}
+
+/** When a (non-dry-run) FMS history sync last finished successfully in this process; null if none since start. Shown as the dashboard's data freshness. */
+export function getLastFmsSyncAt(): Date | null {
+  return lastSyncFinishedAt;
+}
+
+export interface FmsSyncStatus {
+  lastSuccessAt: Date | null;
+  /** Set when the latest run failed (e.g. the Apps Script couldn't be reached); null after a success. */
+  lastFailure: { at: Date; message: string } | null;
+  /** Rows in the sheet the last successful run couldn't import, and why. */
+  rowsNotSynced: number;
+  rowProblems: string[];
+  /** Rows synced with something to fix in the sheet (e.g. a blank Customer Name). */
+  rowNotices: string[];
+  /** The latest run that changed stored sales; the frontend refreshes every page when this moves. */
+  lastDataChange: FmsDataChange | null;
+  lastRun: { inserted: number; updated: number; cancelled: number } | null;
+}
+
+export function getFmsSyncStatus(): FmsSyncStatus {
+  return { lastSuccessAt: lastSyncFinishedAt, lastFailure: lastSyncFailure, rowsNotSynced: lastRowProblems.count, rowProblems: lastRowProblems.messages, rowNotices: lastRowNotices, lastDataChange, lastRun };
+}
+
+/** Test-only: forget the status between test cases. */
+export function resetFmsSyncStatus(): void {
+  lastSyncFinishedAt = null;
+  lastSyncFailure = null;
+  lastRowProblems = { count: 0, messages: [] };
+  lastRowNotices = [];
+  lastDataChange = null;
+  lastRun = null;
+}
 
 export interface ExclusiveSyncOptions {
   prisma?: PrismaClient;
@@ -112,8 +169,21 @@ export async function runFmsHistorySyncExclusive(
   try {
     acquired = await lock.tryAcquire();
     if (!acquired) throw new FmsSyncInProgressError();
-    const result = await syncFmsOrderHistory(prisma, client, companyId, { applyAdjustments });
+    let result: FmsOrderHistorySyncResult;
+    try {
+      result = await syncFmsOrderHistory(prisma, client, companyId, { applyAdjustments });
+    } catch (err) {
+      lastSyncFailure = { at: new Date(), message: err instanceof Error ? err.message : String(err) };
+      throw err;
+    }
     if (syncChangedData(result)) clearSalesDerivedCaches();
+    lastSyncFinishedAt = new Date();
+    lastSyncFailure = null;
+    lastRowProblems = { count: result.rowsFailed, messages: result.errors.slice(0, 20) };
+    const run = { inserted: result.rowsSynced, updated: result.rowsUpdated + result.rowsRenumbered, cancelled: result.rowsMarkedCancelled + result.rowsSuperseded };
+    lastRun = run;
+    if (syncChangedData(result)) lastDataChange = { at: lastSyncFinishedAt, ...run, insertedBills: result.changes.inserted.slice(0, 100) };
+    lastRowNotices = (result.customerNameMissing ?? []).slice(0, 20).map((b) => `Bill No. ${b}: Customer Name is blank in the FMS sheet — counted as "${missingCustomerLabel(b)}" until it's filled in`);
     return result;
   } finally {
     if (acquired) await lock.release().catch((err) => logger.error("Failed to release the FMS sync lock", { error: String(err) }));
@@ -196,6 +266,30 @@ export function startFmsAutoSync(options: { intervalMs: number; initialDelayMs: 
 }
 
 /** Starts the automatic sync if FMS_AUTO_SYNC_ENABLED and an FMS URL are configured (called from server.ts). */
+/** Bills a single sync run inserts are created within seconds of each other; this window groups them. */
+const IMPORT_BATCH_WINDOW_MS = 5 * 60_000;
+
+/**
+ * The most recent batch of FMS bills in the database (records created within
+ * IMPORT_BATCH_WINDOW_MS of the newest one), so the dashboard can still say
+ * what the last import brought in after a server restart. Only new bills can
+ * be recovered this way; updates and cancellations aren't timestamped apart.
+ */
+export async function loadLastImportFromDatabase(
+  prisma: Pick<PrismaClient, "salesRecord">,
+  companyId: string,
+): Promise<FmsDataChange | null> {
+  const newest = await prisma.salesRecord.aggregate({ where: { companyId, source: "FMS_SYNC" }, _max: { createdAt: true } });
+  const at = newest._max.createdAt;
+  if (!at) return null;
+  const batch = await prisma.salesRecord.findMany({
+    where: { companyId, source: "FMS_SYNC", createdAt: { gt: new Date(at.getTime() - IMPORT_BATCH_WINDOW_MS) } },
+    select: { externalRef: true },
+    orderBy: { createdAt: "asc" },
+  });
+  return { at, inserted: batch.length, updated: 0, cancelled: 0, insertedBills: batch.slice(0, 100).map((r) => (r.externalRef ?? "").split("|")[0]) };
+}
+
 export async function startConfiguredFmsAutoSync(): Promise<void> {
   if (!env.FMS_AUTO_SYNC_ENABLED) return;
   const client = getFmsClient();
@@ -207,6 +301,12 @@ export async function startConfiguredFmsAutoSync(): Promise<void> {
   if (!companyId) {
     logger.warn("FMS automatic sync is enabled but its company is unknown (set FMS_AUTO_SYNC_COMPANY_ID); not starting");
     return;
+  }
+  if (!lastDataChange) {
+    lastDataChange = await loadLastImportFromDatabase(defaultPrisma, companyId).catch((err) => {
+      logger.warn("Could not read the last FMS import from the database", { error: String(err) });
+      return null;
+    });
   }
   const intervalMs = env.FMS_AUTO_SYNC_INTERVAL_MINUTES * 60_000;
   startFmsAutoSync({ intervalMs, initialDelayMs: 60_000, run: () => runAutoSyncOnce(client, companyId) });

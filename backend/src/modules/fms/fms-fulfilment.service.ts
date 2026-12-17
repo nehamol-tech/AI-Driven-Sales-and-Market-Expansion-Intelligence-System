@@ -107,10 +107,19 @@ export function detectFulfilmentLayout(rows: FmsRawRow[]): DetectLayoutResult {
     }
   }
   if (headerRowIndex === -1) {
-    return {
-      ok: false,
-      problems: [`No header row containing both "${TIMESTAMP_HEADER}" and "${BILL_NO_HEADER}" in the first ${HEADER_SEARCH_ROWS} rows.`],
-    };
+    const problems = [`No header row containing both "${TIMESTAMP_HEADER}" and "${BILL_NO_HEADER}" in the first ${HEADER_SEARCH_ROWS} rows.`];
+    // Say what the likely header row holds instead, so a renamed heading can be found and fixed in the sheet.
+    for (let i = 0; i < searchLimit; i++) {
+      const values = Object.values(rows[i]).map((v) => cellText(v).trim());
+      if (!values.includes(TIMESTAMP_HEADER)) continue;
+      const duplicates = [...new Set(values.filter((v, j) => v && values.indexOf(v) !== j))];
+      problems.push(
+        `Sheet row ${i + 2} looks like the header row but has no "${BILL_NO_HEADER}" heading; it starts: ${values.slice(0, 8).filter(Boolean).map((v) => `"${v}"`).join(", ")}.` +
+          (duplicates.length > 0 ? ` ${duplicates.map((d) => `"${d}"`).join(", ")} appears more than once — a "${BILL_NO_HEADER}" heading may have been renamed.` : ""),
+      );
+      break;
+    }
+    return { ok: false, problems };
   }
 
   const headerRow = rows[headerRowIndex];

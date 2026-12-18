@@ -96,8 +96,10 @@ export interface OverdueAccountsParams {
 }
 
 /** Accounts with overdue payments (FMS payment sheet), paged/searched/sorted server-side. */
-export function useOverdueAccounts(params: OverdueAccountsParams) {
+/** `enabled`: false for roles without receivables access (ADMIN/MANAGER only) — no request is made. */
+export function useOverdueAccounts(params: OverdueAccountsParams, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [OPPORTUNITIES_KEY, "overdue", params],
     queryFn: () =>
       apiGet<OverdueAccountsResponseDTO>("/sales-agent/opportunities/overdue", {
@@ -114,8 +116,9 @@ export function useOverdueAccounts(params: OverdueAccountsParams) {
 }
 
 /** One overdue customer's bills (FMS payment sheet), paged server-side; keeps the previous page visible while the next loads. */
-export function useOverdueCustomerBills(accountId: string, params: { page: number; pageSize: number }) {
+export function useOverdueCustomerBills(accountId: string, params: { page: number; pageSize: number }, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [OPPORTUNITIES_KEY, "overdue", "bills", accountId, params],
     queryFn: () =>
       apiGet<OverdueCustomerBillsResponseDTO>(`/sales-agent/opportunities/overdue/${encodeURIComponent(accountId)}/bills`, {
@@ -129,8 +132,9 @@ export function useOverdueCustomerBills(accountId: string, params: { page: numbe
 }
 
 /** One bill's payment-sheet rows and synced FMS order. */
-export function useOverdueBillDetail(billNo: string) {
+export function useOverdueBillDetail(billNo: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [OPPORTUNITIES_KEY, "overdue", "bill", billNo],
     queryFn: () => apiGet<OverdueBillDetailResponseDTO>(`/sales-agent/opportunities/overdue/bills/${encodeURIComponent(billNo)}`),
     staleTime: 30_000,

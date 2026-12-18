@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { env } from "../../config/env.js";
 import { prisma as defaultPrisma } from "../../lib/prisma.js";
 import { logger } from "../../lib/logger.js";
+import { redactSecrets } from "../../lib/public-errors.js";
 import { logAudit } from "../audit/audit.service.js";
 import { clearAdvertisingAnalyticsCache } from "../advertising/advertising-analytics.service.js";
 import { clearDistributorExpansionCache } from "../distributors/distributor-expansion.service.js";
@@ -173,11 +174,14 @@ export async function runFmsHistorySyncExclusive(
     try {
       result = await syncFmsOrderHistory(prisma, client, companyId, { applyAdjustments });
     } catch (err) {
-      lastSyncFailure = { at: new Date(), message: err instanceof Error ? err.message : String(err) };
+      // Kept in memory (redacted) for the ADMIN-only diagnostics endpoint and the log; public responses show FMS_SYNC_FAILED_PUBLIC.
+      lastSyncFailure = { at: new Date(), message: redactSecrets(err instanceof Error ? err.message : String(err)) };
+      await persistSyncState(prisma, companyId, { lastFailureAt: lastSyncFailure.at });
       throw err;
     }
     if (syncChangedData(result)) clearSalesDerivedCaches();
     lastSyncFinishedAt = new Date();
+    await persistSyncState(prisma, companyId, { lastSuccessAt: lastSyncFinishedAt, ...(syncChangedData(result) ? { lastDataChangeAt: lastSyncFinishedAt } : {}) });
     lastSyncFailure = null;
     lastRowProblems = { count: result.rowsFailed, messages: result.errors.slice(0, 20) };
     const run = { inserted: result.rowsSynced, updated: result.rowsUpdated + result.rowsRenumbered, cancelled: result.rowsMarkedCancelled + result.rowsSuperseded };
@@ -188,6 +192,45 @@ export async function runFmsHistorySyncExclusive(
   } finally {
     if (acquired) await lock.release().catch((err) => logger.error("Failed to release the FMS sync lock", { error: String(err) }));
     running = false;
+  }
+}
+
+export interface PersistedSyncState {
+  lastSuccessAt: Date | null;
+  lastDataChangeAt: Date | null;
+  lastFailureAt: Date | null;
+}
+
+/**
+ * Records a run's outcome so it survives a restart. Only timestamps are stored —
+ * never the error text. A failure to record is logged and never breaks the sync.
+ */
+export async function persistSyncState(
+  prisma: Pick<PrismaClient, "fmsSyncState">,
+  companyId: string,
+  data: Partial<PersistedSyncState>,
+): Promise<void> {
+  try {
+    await prisma.fmsSyncState.upsert({ where: { companyId }, create: { companyId, ...data }, update: data });
+  } catch (err) {
+    logger.warn("Could not record the FMS sync state", { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+export async function loadPersistedSyncState(prisma: Pick<PrismaClient, "fmsSyncState">, companyId: string): Promise<PersistedSyncState | null> {
+  const row = await prisma.fmsSyncState.findUnique({ where: { companyId }, select: { lastSuccessAt: true, lastDataChangeAt: true, lastFailureAt: true } });
+  return row ?? null;
+}
+
+/** Message shown for a failure recorded before a restart: its details exist only in the server log of that time. */
+export const RESTORED_FAILURE_MESSAGE = "The last FMS sync attempt before the server restarted failed; the details are in the server log.";
+
+/** After a restart, restores the last success / failure times into memory (only when memory has none). */
+export function restoreSyncStatus(state: PersistedSyncState | null): void {
+  if (!state) return;
+  if (!lastSyncFinishedAt && state.lastSuccessAt) lastSyncFinishedAt = state.lastSuccessAt;
+  if (!lastSyncFailure && state.lastFailureAt && (!state.lastSuccessAt || state.lastFailureAt > state.lastSuccessAt)) {
+    lastSyncFailure = { at: state.lastFailureAt, message: RESTORED_FAILURE_MESSAGE };
   }
 }
 
@@ -223,6 +266,8 @@ export async function runAutoSyncOnce(client: FmsClient, companyId: string, opti
       durationMs: result.durationMs,
     };
     logger.info("FMS automatic sync finished", summary);
+    // Full row messages for diagnostics (SALES_USER sees only counts on the dashboard).
+    if (result.errors.length > 0) logger.warn("FMS rows not synced", { rows: result.errors.slice(0, 50).map(redactSecrets) });
     if (syncChangedData(result)) {
       await logAudit({
         userId: null,
@@ -237,7 +282,7 @@ export async function runAutoSyncOnce(client: FmsClient, companyId: string, opti
       logger.info("FMS automatic sync skipped: another sync is in progress");
       return;
     }
-    logger.error("FMS automatic sync failed; will retry next interval", { error: err instanceof Error ? err.message : String(err) });
+    logger.error("FMS automatic sync failed; will retry next interval", { error: redactSecrets(err instanceof Error ? err.message : String(err)) });
   }
 }
 
@@ -302,6 +347,12 @@ export async function startConfiguredFmsAutoSync(): Promise<void> {
     logger.warn("FMS automatic sync is enabled but its company is unknown (set FMS_AUTO_SYNC_COMPANY_ID); not starting");
     return;
   }
+  restoreSyncStatus(
+    await loadPersistedSyncState(defaultPrisma, companyId).catch((err) => {
+      logger.warn("Could not read the persisted FMS sync state", { error: String(err) });
+      return null;
+    }),
+  );
   if (!lastDataChange) {
     lastDataChange = await loadLastImportFromDatabase(defaultPrisma, companyId).catch((err) => {
       logger.warn("Could not read the last FMS import from the database", { error: String(err) });

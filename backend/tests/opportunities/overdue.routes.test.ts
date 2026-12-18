@@ -39,7 +39,7 @@ const { SESSION_COOKIE_NAME } = await import("../../src/config/constants.js");
 const { clearOpportunitiesCache } = await import("../../src/modules/opportunities/opportunities.service.js");
 
 const app = createApp();
-const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken({ userId: "u1", role: "SALES_USER", companyId: "c1" })}`;
+const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken({ userId: "u1", role: "MANAGER", companyId: "c1" })}`;
 const URL_BASE = "/api/sales-agent/opportunities/overdue";
 
 const accountProcess = [
@@ -54,7 +54,7 @@ describe("GET /api/sales-agent/opportunities/overdue", () => {
     clearOpportunitiesCache();
     configured = true;
     findUniqueUser.mockReset();
-    findUniqueUser.mockResolvedValue({ id: "u1", role: "SALES_USER", companyId: "c1", isActive: true });
+    findUniqueUser.mockResolvedValue({ id: "u1", role: "MANAGER", companyId: "c1", isActive: true });
     fetchData.mockReset();
     fetchData.mockImplementation(async (p) => {
       const data = p.sheet === "Account_Process" ? accountProcess : [];
@@ -73,7 +73,7 @@ describe("GET /api/sales-agent/opportunities/overdue", () => {
     }
   });
 
-  it("returns the overdue accounts in { data, pagination } form for any signed-in role", async () => {
+  it("returns the overdue accounts in { data, pagination } form for ADMIN/MANAGER", async () => {
     const res = await request(app).get(`${URL_BASE}?page=1&pageSize=25`).set("Cookie", cookie);
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
@@ -110,7 +110,7 @@ describe("GET /api/sales-agent/opportunities/overdue/:accountId/bills and /overd
     clearOpportunitiesCache();
     configured = true;
     findUniqueUser.mockReset();
-    findUniqueUser.mockResolvedValue({ id: "u1", role: "SALES_USER", companyId: "c1", isActive: true });
+    findUniqueUser.mockResolvedValue({ id: "u1", role: "MANAGER", companyId: "c1", isActive: true });
     fetchData.mockReset();
     fetchData.mockImplementation(async (p) => {
       const data = p.sheet === "Account_Process" ? accountProcess : [];

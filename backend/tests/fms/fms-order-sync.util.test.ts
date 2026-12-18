@@ -5,7 +5,7 @@ import { normalizeFmsOrderRow, buildReconciliationKey, cancelledFmsRowExternalRe
 const REAL_FMS_RESPONSE_ROW = {
   "टाइमस्टैम्प": "2026-04-01 11:38:21",
   "Bill No.": 1,
-  "Customer Name": "Krishna Mill Stores",
+  "Customer Name": "Kestrel Mill Stores",
   "Product & Qty": "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
   "Bill Amount": 95391,
   "Order Taken": "Aditya",
@@ -20,7 +20,7 @@ const REAL_FMS_RESPONSE_ROW = {
 const REAL_ROW = {
   "टाइमस्टैम्प": "2026-04-01 11:38:21",
   "Bill No.": 1,
-  "Customer Name": "Krishna Mill Stores",
+  "Customer Name": "Kestrel Mill Stores",
   "Product and Qty": "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
   "Order Taken": "Aditya",
   "Dispatched By": "Ram",
@@ -34,7 +34,7 @@ describe("normalizeFmsOrderRow", () => {
     const result = normalizeFmsOrderRow(REAL_ROW);
     expect(result.success).toBe(true);
     if (!result.success) return;
-    expect(result.data.customerName).toBe("Krishna Mill Stores");
+    expect(result.data.customerName).toBe("Kestrel Mill Stores");
     expect(result.data.orderValue).toBe("95391.00");
     expect(result.data.date.toISOString()).toBe(new Date("2026-04-01 00:00:00").toISOString());
     expect(result.data.externalRef).toBe("1|2026-04-01 11:38:21");
@@ -49,7 +49,7 @@ describe("normalizeFmsOrderRow", () => {
       fms: {
         billNo: "1",
         timestamp: "2026-04-01 11:38:21",
-        customerName: "Krishna Mill Stores",
+        customerName: "Kestrel Mill Stores",
         productAndQty: "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
         orderTaken: "Aditya",
         dispatchedBy: "Ram",
@@ -162,7 +162,7 @@ describe("normalizeFmsOrderRow", () => {
     expect(result.data.customerNameMissing).toBe(true);
     expect(result.data.metadata.fms.customerName).toBe(""); // the sheet value, unchanged
     expect(isMissingCustomerLabel(result.data.customerName)).toBe(true);
-    expect(isMissingCustomerLabel("Krishna Mill Stores")).toBe(false);
+    expect(isMissingCustomerLabel("Kestrel Mill Stores")).toBe(false);
     // Every other field is still required.
     expect(normalizeFmsOrderRow({ ...row, "Bill Amount": "" }, { allowMissingCustomerName: true }).success).toBe(false);
   });
@@ -226,7 +226,7 @@ describe("normalizeFmsOrderRow — 'FMS Response' sheet's different column label
     const result = normalizeFmsOrderRow(REAL_FMS_RESPONSE_ROW);
     expect(result.success).toBe(true);
     if (!result.success) return;
-    expect(result.data.customerName).toBe("Krishna Mill Stores");
+    expect(result.data.customerName).toBe("Kestrel Mill Stores");
     expect(result.data.orderValue).toBe("95391.00");
     expect(result.data.externalRef).toBe("1|2026-04-01 11:38:21");
   });

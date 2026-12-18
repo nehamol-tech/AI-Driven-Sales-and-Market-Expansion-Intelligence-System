@@ -189,7 +189,7 @@ export default function LeadsPage() {
         open={confirmBatchOpen}
         onOpenChange={setConfirmBatchOpen}
         title="Score all stale and unscored leads?"
-        description="This scores up to 25 accounts/prospects that are new or overdue for a rescore. Each score calls the AI provider."
+        description="This scores up to 25 accounts/prospects that are new or overdue for a rescore. Each score uses the AI provider when one is connected; otherwise the transparent rule-based formula, labelled “Rule-based”."
         confirmLabel="Score now"
         destructive={false}
         isLoading={scoreBatch.isPending}

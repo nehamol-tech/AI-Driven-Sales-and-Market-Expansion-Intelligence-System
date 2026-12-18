@@ -1,7 +1,10 @@
+import { logUpstreamFailure } from "../../lib/public-errors.js";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { normalizeAccountName, resolveOrCreateAccountCached } from "../leads/account-resolution.service.js";
 import type { FmsRawRow } from "@ai-sales/shared";
 import type { FmsClient } from "./fms.client.js";
+import { env } from "../../config/env.js";
+import { buildCustomerAliasIndex, loadReviewedAliases } from "./fms-customer-aliases.js";
 import {
   normalizeFmsOrderRow,
   buildReconciliationKey,
@@ -27,24 +30,14 @@ export const HISTORY_FETCH_LIMIT = 10000;
 
 const BILL_NO_KEY = "Bill No.";
 
-/**
- * Reviewed spelling variants in "FMS Response" → the existing Account's exact
- * name, so these orders link to that Account instead of creating a duplicate
- * (exact-name matching in account-resolution.service.ts can't see them as the
- * same customer). Keys are normalizeAccountName() of the sheet's Customer
- * Name. The SalesRecord stores the existing name; the sheet's original
- * spelling stays in metadata.fms.customerName. If a target Account doesn't
- * exist, the row fails instead of creating one.
- */
-export const CUSTOMER_NAME_ALIASES: ReadonlyMap<string, string> = new Map([
-  ["sri krishna precision tools and components pvt ltd", "Sri Krishna Precision Tools and Components Pvt. Ltd."],
-  ["raj electricals and hardwares", "Raaj Electricals and Hardwares"],
-  ["v.v.ind tech co", "V.V.Ind-Tech Co."],
-]);
-
 export interface FmsOrderHistorySyncOptions {
   /** Work out every outcome without writing anything (no records, no accounts). */
   dryRun?: boolean;
+  /**
+   * Reviewed spelling variants (sheet spelling → existing Account name). Defaults to
+   * the FMS_CUSTOMER_ALIASES_FILE contents; learned variants come from the records.
+   */
+  reviewedAliases?: ReadonlyMap<string, string>;
   /**
    * Treat negative Bill Amount rows as adjustments/reversals of the bill with
    * the same Bill No. (net amount = bill + adjustments) instead of rejecting
@@ -164,7 +157,7 @@ function orderFingerprint(fms: Pick<FmsOrderMetadata, "timestamp" | "customerNam
  *    Dispatched Date, metadata) are written to that record; if it was
  *    cancelled, `cancelledAt` is cleared (restored). Unchanged → no write.
  *    A changed customer is re-resolved to its Account exactly as on insert
- *    (aliases included); the previous Account is left as it is.
+ *    (spelling variants included); the previous Account is left as it is.
  * 2. Reconciliation-key match against every EXISTING FMS_SYNC record's
  *    stored `metadata.fms` (regardless of which sheet it originally came
  *    from) — if found, this row is an order ALREADY represented in Postgres
@@ -312,15 +305,24 @@ export async function syncFmsOrderHistory(
   const preExistingNormalizedNames = new Set(existingAccounts.map((a) => a.normalizedName));
   const talliedNormalizedNames = new Set<string>();
 
-  /** Applies CUSTOMER_NAME_ALIASES; null (with the row failed) when an alias's target Account is missing. */
+  // Spelling variants, learned from how existing records were filed plus any
+  // reviewed alias file (fms-customer-aliases.ts). No names in code.
+  const aliases = buildCustomerAliasIndex(existingFmsRecords, preExistingNormalizedNames, options.reviewedAliases ?? loadReviewedAliases(env.FMS_CUSTOMER_ALIASES_FILE));
+
+  /** Applies a spelling variant; null (with the row failed) when it can't be resolved safely. */
   const canonicalCustomerName = (sheetName: string, billNoForLog: string): string | null => {
-    const alias = CUSTOMER_NAME_ALIASES.get(normalizeAccountName(sheetName));
-    if (alias && !preExistingNormalizedNames.has(normalizeAccountName(alias))) {
+    const decision = aliases.resolve(sheetName);
+    if (decision.kind === "ambiguous") {
       rowsFailed += 1;
-      errors.push(`Bill No. ${billNoForLog}: alias target account "${alias}" not found`);
+      errors.push(`Bill No. ${billNoForLog}: customer spelling was previously filed under ${decision.targets} different names — needs review`);
       return null;
     }
-    return alias ?? sheetName;
+    if (decision.kind === "alias" && !preExistingNormalizedNames.has(normalizeAccountName(decision.target))) {
+      rowsFailed += 1;
+      errors.push(`Bill No. ${billNoForLog}: alias target account "${decision.target}" not found`);
+      return null;
+    }
+    return decision.kind === "alias" ? decision.target : sheetName;
   };
 
   /** Finds or (outside a dry run) creates the Account, tallying each distinct customer once. */
@@ -480,7 +482,9 @@ export async function syncFmsOrderHistory(
         continue;
       }
       rowsFailed += 1;
-      errors.push(`Bill No. ${billNoForLog}: ${err instanceof Error ? err.message : String(err)}`);
+      // Exception text (e.g. database errors) is logged, never shown — row problems appear on every user's dashboard.
+      logUpstreamFailure("FMS row could not be saved", err, { billNo: billNoForLog });
+      errors.push(`Bill No. ${billNoForLog}: could not be saved (details are in the server log)`);
     }
   }
 
@@ -499,7 +503,8 @@ export async function syncFmsOrderHistory(
       changes.superseded.push({ billNo, supersededBy });
     } catch (err) {
       rowsFailed += 1;
-      errors.push(`Bill No. ${billNo}: ${err instanceof Error ? err.message : String(err)}`);
+      logUpstreamFailure("FMS superseded row could not be updated", err, { billNo });
+      errors.push(`Bill No. ${billNo}: could not be updated (details are in the server log)`);
     }
   }
 

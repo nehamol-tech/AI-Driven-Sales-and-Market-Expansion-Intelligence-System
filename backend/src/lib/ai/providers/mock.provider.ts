@@ -1,7 +1,11 @@
 import type { AIProvider, AIProviderCompletion, AIProviderOptions } from "../ai-provider.interface.js";
 
 /**
- * Canned-response provider used when no API key is configured. Returns a
+ * TESTS ONLY: canned-response provider. createAIProvider() never returns it
+ * outside an automated test run — in the app, a missing AI key means the
+ * labelled rule-based fallback, never this canned text.
+ *
+ * Canned-response provider. Returns a
  * valid JSON payload matching the lead-scoring response schema
  * (`scoring.schema.ts`) so the whole pipeline — including zod validation —
  * is exercisable locally with `AI_PROVIDER=mock` and no API key.

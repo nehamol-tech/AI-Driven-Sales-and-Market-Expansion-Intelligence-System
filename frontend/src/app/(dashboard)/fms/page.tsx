@@ -2,9 +2,11 @@
 
 import { FmsSheetCard } from "@/components/fms/fms-sheet-view";
 import { FmsFulfilmentCard } from "@/components/fms/fms-fulfilment-view";
+import { ManagerOnly } from "@/components/layout/manager-only";
 
 const DATA_SHEET_LIMIT = 20;
 
+/** /fms — raw sheet rows and order fulfilment: ADMIN/MANAGER only (the server returns 403 to other roles). */
 export default function FmsDataPage() {
   return (
     <div className="space-y-6">
@@ -16,14 +18,16 @@ export default function FmsDataPage() {
         </p>
       </div>
 
-      <FmsFulfilmentCard />
+      <ManagerOnly what="FMS data and order fulfilment">
+        <FmsFulfilmentCard />
 
-      <FmsSheetCard
-        sheet="Data"
-        limit={DATA_SHEET_LIMIT}
-        title="Workflow steps (Data sheet)"
-        description={`The latest ${DATA_SHEET_LIMIT} workflow-step records exactly as the sheet returns them. Columns come from the sheet's own headers.`}
-      />
+        <FmsSheetCard
+          sheet="Data"
+          limit={DATA_SHEET_LIMIT}
+          title="Workflow steps (Data sheet)"
+          description={`The latest ${DATA_SHEET_LIMIT} workflow-step records exactly as the sheet returns them. Columns come from the sheet's own headers.`}
+        />
+      </ManagerOnly>
     </div>
   );
 }

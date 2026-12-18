@@ -10,6 +10,7 @@ import {
   Flame,
   Users,
   MessageCircleQuestion,
+  BarChart3,
   Target,
   Globe2,
   ListChecks,
@@ -46,7 +47,7 @@ export function Sidebar({
   onClose: () => void;
 }) {
   const pathname = usePathname();
-  const { canManageUsers } = usePermissions();
+  const { canManageUsers, isAdmin, isManager } = usePermissions();
 
   const items: NavItem[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, show: true },
@@ -62,8 +63,9 @@ export function Sidebar({
     { href: "/advertising", label: "Advertising", icon: Megaphone, show: true },
     { href: "/distributors", label: "Distributors", icon: Warehouse, show: true },
     { href: "/optimization", label: "AI Optimization", icon: Sparkles, show: true },
-    { href: "/fms", label: "FMS Data", icon: Database, show: true },
+    { href: "/fms", label: "FMS Data", icon: Database, show: isAdmin || isManager },
     { href: "/assistant", label: "Ask Sales AI", icon: MessageCircleQuestion, show: true },
+    { href: "/business-assistant", label: "Business Assistant", icon: BarChart3, show: isAdmin || isManager },
     { href: "/users", label: "Users", icon: Users, show: canManageUsers },
   ];
 

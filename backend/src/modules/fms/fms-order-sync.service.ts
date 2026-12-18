@@ -1,3 +1,4 @@
+import { logUpstreamFailure } from "../../lib/public-errors.js";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { normalizeAccountName, resolveOrCreateAccountCached } from "../leads/account-resolution.service.js";
 import type { FmsClient } from "./fms.client.js";
@@ -89,7 +90,7 @@ export async function syncFmsOrders(prisma: PrismaClient, client: FmsClient, com
   const preExistingNormalizedNames = new Set(existingAccounts.map((a) => a.normalizedName));
   // Tracks which distinct customers have already been tallied as
   // created/resolved this run, so a repeat customer across multiple rows in
-  // the SAME sync (e.g. two bills for "Krishna Mill Stores") counts once,
+  // the SAME sync (e.g. two bills for "Kestrel Mill Stores") counts once,
   // not once per row — accountsCreated/accountsResolved report distinct
   // customers, not row occurrences.
   const talliedNormalizedNames = new Set<string>();
@@ -160,7 +161,9 @@ export async function syncFmsOrders(prisma: PrismaClient, client: FmsClient, com
         continue;
       }
       rowsFailed += 1;
-      errors.push(`Bill No. ${billNoForLog}: ${err instanceof Error ? err.message : String(err)}`);
+      // Exception text (e.g. database errors) is logged, never shown — row problems appear on every user's dashboard.
+      logUpstreamFailure("FMS row could not be saved", err, { billNo: billNoForLog });
+      errors.push(`Bill No. ${billNoForLog}: could not be saved (details are in the server log)`);
     }
   }
 

@@ -73,7 +73,7 @@ function fixtureRow(overrides: Partial<Record<string, unknown>> = {}): FmsRawRow
   return {
     "टाइमस्टैम्प": "2026-04-01 11:38:21",
     "Bill No.": 1,
-    "Customer Name": "Krishna Mill Stores",
+    "Customer Name": "Kestrel Mill Stores",
     "Product and Qty": "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
     "Order Taken": "Aditya",
     "Dispatched By": "Ram",
@@ -107,7 +107,7 @@ describe("syncFmsOrders", () => {
       fms: {
         billNo: "1",
         timestamp: "2026-04-01 11:38:21",
-        customerName: "Krishna Mill Stores",
+        customerName: "Kestrel Mill Stores",
         productAndQty: "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
         orderTaken: "Aditya",
         dispatchedBy: "Ram",
@@ -136,7 +136,7 @@ describe("syncFmsOrders", () => {
 
   it("resolves (not re-creates) an Account that already existed before this sync ran", async () => {
     const { prisma, accounts } = makeFakeDeps();
-    accounts.push({ id: "acc_existing", companyId: "c1", name: "Krishna Mill Stores", normalizedName: "krishna mill stores" });
+    accounts.push({ id: "acc_existing", companyId: "c1", name: "Kestrel Mill Stores", normalizedName: "kestrel mill stores" });
     const client = makeFakeClient([fixtureRow()]);
 
     const result = await syncFmsOrders(prisma as any, client, "c1");
@@ -157,7 +157,7 @@ describe("syncFmsOrders", () => {
 
   it("9. running the sync twice against identical data creates zero new SalesRecords the second time", async () => {
     const { prisma, salesRecords } = makeFakeDeps();
-    const rows = [fixtureRow({ "Bill No.": 1, "Bill Amount": 95391 }), fixtureRow({ "Bill No.": 2, "Customer Name": "Amar Trading Company", "Bill Amount": 46728 })];
+    const rows = [fixtureRow({ "Bill No.": 1, "Bill Amount": 95391 }), fixtureRow({ "Bill No.": 2, "Customer Name": "Amber Trading Company", "Bill Amount": 46728 })];
 
     const first = await syncFmsOrders(prisma as any, makeFakeClient(rows), "c1");
     expect(first.rowsSynced).toBe(2);
@@ -229,7 +229,7 @@ describe("syncFmsOrders", () => {
     const { prisma, salesRecords } = makeFakeDeps();
     const client = makeFakeClient([
       fixtureRow({ "Bill No.": 1, "Customer Name": "" }), // invalid: missing customer name
-      fixtureRow({ "Bill No.": 2, "Customer Name": "Amar Trading Company", "Bill Amount": 46728 }), // valid
+      fixtureRow({ "Bill No.": 2, "Customer Name": "Amber Trading Company", "Bill Amount": 46728 }), // valid
     ]);
 
     const result = await syncFmsOrders(prisma as any, client, "c1");

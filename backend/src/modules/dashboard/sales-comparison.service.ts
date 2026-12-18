@@ -324,7 +324,7 @@ export async function getComparablePeriodAnalysis(deps: KpiExplanationPrismaDeps
   if (sheet?.status === "ok") {
     sheetWarnings.push(...sheetFindings("this month", sheet.current).warnings, ...sheetFindings("the same days last month", sheet.previous).warnings);
   } else if (sheet?.status === "unavailable") {
-    sheetWarnings.push(`The FMS sheet couldn't be read to double-check these totals (${sheet.message}); the figures come from the last synced records.`);
+    sheetWarnings.push("The FMS sheet couldn't be read to double-check these totals (details are in the server log); the figures come from the last synced records.");
   }
   const dto = buildComparablePeriodAnalysis(orders, now, { syncStatus: params.syncStatus, sheetWarnings });
   // An unreadable sheet isn't cached, so the next request tries the check again.

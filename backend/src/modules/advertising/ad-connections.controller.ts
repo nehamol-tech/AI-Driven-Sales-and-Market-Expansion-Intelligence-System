@@ -61,7 +61,7 @@ export async function callback(req: Request, res: Response): Promise<void> {
     throw new BadRequestError("Invalid or expired OAuth state parameter");
   }
   if (result.status === "exchange_failed") {
-    res.status(502).json({ error: { message: `Failed to complete ${platform} OAuth token exchange`, details: result.message } });
+    res.status(502).json({ error: { message: `Could not connect the ${platform} ad account. Please try again; an administrator can find the details in the server log.` } });
     return;
   }
 

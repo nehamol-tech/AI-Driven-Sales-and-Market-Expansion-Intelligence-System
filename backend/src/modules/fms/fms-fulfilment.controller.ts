@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { prisma } from "../../lib/prisma.js";
 import { UnauthorizedError } from "../../lib/errors.js";
+import { sendFmsReadFailure } from "../../lib/public-errors.js";
 import { getCachedFmsClient } from "./fms-client.factory.js";
 import * as fmsFulfilmentService from "./fms-fulfilment.service.js";
 import type { FmsFulfilmentQuery } from "./fms.schema.js";
@@ -28,14 +29,9 @@ export async function getFulfilment(req: Request, res: Response): Promise<void> 
 
   const result = await fmsFulfilmentService.getOrderFulfilment(prisma, client, req.user.companyId, { page, pageSize });
 
-  if (result.status === "upstream_error") {
-    res.status(502).json({ error: { message: "Failed to fetch data from the FMS API", details: result.message } });
-    return;
-  }
-  if (result.status === "layout_invalid") {
-    res.status(502).json({
-      error: { message: "The FMS sheet's layout was not recognised", details: { problems: result.problems } },
-    });
+  if (result.status === "upstream_error" || result.status === "layout_invalid") {
+    // Upstream text and the sheet's column problems go to the server log only.
+    sendFmsReadFailure(res, result, "fulfilment");
     return;
   }
 

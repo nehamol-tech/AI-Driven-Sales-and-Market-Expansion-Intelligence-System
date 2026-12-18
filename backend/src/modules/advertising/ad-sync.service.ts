@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { logUpstreamFailure } from "../../lib/public-errors.js";
 import type { AdPlatform } from "@ai-sales/shared";
 import { NotFoundError } from "../../lib/errors.js";
 import { decryptSecret } from "../../lib/crypto.js";
@@ -118,11 +119,13 @@ export async function syncCampaignsFromPlatform(
           }
           spendRecordsSynced += 1;
         } catch (err) {
-          errors.push(`Campaign ${insight.externalCampaignId}, spend date ${spend.date}: ${err instanceof Error ? err.message : String(err)}`);
+          logUpstreamFailure("Ad spend record could not be saved", err, { platform, campaign: insight.externalCampaignId, date: spend.date });
+          errors.push(`Campaign ${insight.externalCampaignId}, spend date ${spend.date}: could not be saved (details are in the server log)`);
         }
       }
     } catch (err) {
-      errors.push(`Campaign ${insight.externalCampaignId ?? "unknown"}: ${err instanceof Error ? err.message : String(err)}`);
+      logUpstreamFailure("Ad campaign could not be synced", err, { platform, campaign: insight.externalCampaignId ?? null });
+      errors.push(`Campaign ${insight.externalCampaignId ?? "unknown"}: could not be synced (details are in the server log)`);
     }
   }
 

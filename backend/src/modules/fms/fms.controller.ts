@@ -4,9 +4,10 @@ import { BadRequestError, ConflictError, UnauthorizedError } from "../../lib/err
 import { getCachedFmsClient, getFmsClient } from "./fms-client.factory.js";
 import * as fmsService from "./fms.service.js";
 import * as fmsOrderSyncService from "./fms-order-sync.service.js";
-import { FmsSyncInProgressError, runFmsHistorySyncExclusive } from "./fms-auto-sync.js";
+import { FmsSyncInProgressError, getFmsSyncStatus, runFmsHistorySyncExclusive } from "./fms-auto-sync.js";
 import type { FmsDataQuery } from "./fms.schema.js";
 import { logAudit } from "../audit/audit.service.js";
+import { FMS_REQUEST_REJECTED_PUBLIC, logUpstreamFailure, redactSecrets, sendFmsReadFailure } from "../../lib/public-errors.js";
 
 function requireUser(req: Request): { id: string; role: string; companyId: string } {
   if (!req.user) {
@@ -32,10 +33,12 @@ export async function getData(req: Request, res: Response): Promise<void> {
   const result = await fmsService.getFmsData(client, { sheet, limit });
 
   if (result.status === "bad_request") {
-    throw new BadRequestError(`The FMS API rejected this request: ${result.error}`, { allowedSheets: result.allowedSheets });
+    // The Apps Script's own error text and its sheet allow-list stay in the server log.
+    logUpstreamFailure("FMS API rejected a data request", result.error, { sheet, allowedSheets: result.allowedSheets });
+    throw new BadRequestError(FMS_REQUEST_REJECTED_PUBLIC);
   }
   if (result.status === "upstream_error") {
-    res.status(502).json({ error: { message: "Failed to fetch data from the FMS API", details: result.message } });
+    sendFmsReadFailure(res, result, "data");
     return;
   }
 
@@ -140,4 +143,22 @@ export async function syncOrderHistory(req: Request, res: Response): Promise<voi
   });
 
   res.status(200).json({ configured: true, ...result });
+}
+
+/**
+ * GET /api/fms/sync-diagnostics — ADMIN only. The detail behind the generic
+ * "sync failed" message every other user sees: the last failure's text (URLs
+ * and credential-looking values redacted) and the rows the sync couldn't
+ * import. Read-only; never triggers a sync.
+ */
+export async function syncDiagnostics(req: Request, res: Response): Promise<void> {
+  requireUser(req);
+  const s = getFmsSyncStatus();
+  res.status(200).json({
+    lastSuccessAt: s.lastSuccessAt ? s.lastSuccessAt.toISOString() : null,
+    lastFailure: s.lastFailure ? { at: s.lastFailure.at.toISOString(), message: redactSecrets(s.lastFailure.message) } : null,
+    rowsNotSynced: s.rowsNotSynced,
+    rowProblems: s.rowProblems.map(redactSecrets),
+    lastRun: s.lastRun,
+  });
 }

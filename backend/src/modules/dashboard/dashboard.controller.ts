@@ -8,8 +8,10 @@ import { getDashboardInsights } from "./dashboard-insights.service.js";
 import { getSalesTrend } from "./sales-trend.service.js";
 import { getKpiExplanation, KpiUpstreamError, type LoadSheetResult } from "./kpi-explanation.service.js";
 import { getComparablePeriodAnalysis } from "./sales-comparison.service.js";
+import { dataFreshnessForRole } from "./month-to-date.js";
 import { getCachedFmsClient } from "../fms/fms-client.factory.js";
 import { getFmsSyncStatus } from "../fms/fms-auto-sync.js";
+import { FMS_LAYOUT_PUBLIC, FMS_SYNC_FAILED_PUBLIC, FMS_UNAVAILABLE_PUBLIC, logUpstreamFailure } from "../../lib/public-errors.js";
 import { HISTORY_FETCH_LIMIT, HISTORY_SHEET_NAME } from "../fms/fms-order-history-sync.service.js";
 import { loadOverdue } from "../opportunities/overdue.service.js";
 import type { KpiExplanationParams, SalesTrendQuery } from "./dashboard.schema.js";
@@ -19,7 +21,7 @@ export async function overview(req: Request, res: Response): Promise<void> {
     throw new UnauthorizedError("Authentication required");
   }
   const dashboard = await getDashboardOverview(prisma, req.user.companyId, { syncStatus: getFmsSyncStatus() });
-  res.status(200).json(dashboard);
+  res.status(200).json({ ...dashboard, dataFreshness: dataFreshnessForRole(dashboard.dataFreshness, req.user.role) });
 }
 
 /**
@@ -77,13 +79,17 @@ export async function kpiExplanation(req: Request, res: Response): Promise<void>
     const dto = await getKpiExplanation(prisma, createAIProvider(), {
       companyId,
       kpi,
-      loadOverdue: client ? () => loadOverdue(prisma, client, companyId, new Date()) : null,
+      // Defence in depth behind the route guard: only ADMIN/MANAGER ever get a receivables loader.
+      loadOverdue: client && (req.user.role === "ADMIN" || req.user.role === "MANAGER") ? () => loadOverdue(prisma, client, companyId, new Date()) : null,
       loadSheet: sheetLoader(),
     });
     res.status(200).json(dto);
   } catch (err) {
     if (err instanceof KpiUpstreamError) {
-      res.status(502).json({ error: { message: err.message, details: err.details } });
+      // The upstream detail (error text or the sheet's column problems) stays in the server log.
+      logUpstreamFailure("FMS read failed (KPI explanation)", err.details, { kpi });
+      const layout = typeof err.details === "object" && err.details !== null && "problems" in err.details;
+      res.status(502).json({ error: { message: layout ? FMS_LAYOUT_PUBLIC : FMS_UNAVAILABLE_PUBLIC } });
       return;
     }
     throw err;
@@ -96,7 +102,10 @@ function sheetLoader(): (() => Promise<LoadSheetResult>) | null {
   if (!client) return null;
   return async () => {
     const result = await client.fetchData({ sheet: HISTORY_SHEET_NAME, limit: HISTORY_FETCH_LIMIT });
-    if (result.status !== "ok") return { status: "error", message: "error" in result ? result.error : result.message };
+    if (result.status !== "ok") {
+      logUpstreamFailure("FMS sheet read failed (dashboard cross-check)", "error" in result ? result.error : result.message, { sheet: HISTORY_SHEET_NAME });
+      return { status: "error", message: FMS_UNAVAILABLE_PUBLIC };
+    }
     return { status: "ok", rows: result.body.data, fetchedAt: result.fetchedAt ?? new Date().toISOString() };
   };
 }
@@ -115,14 +124,15 @@ export async function comparableSalesGrowth(req: Request, res: Response): Promis
     syncStatus: getFmsSyncStatus(),
     loadSheet: sheetLoader(),
   });
-  res.status(200).json(dto);
+  res.status(200).json({ ...dto, dataFreshness: dataFreshnessForRole(dto.dataFreshness, req.user.role) });
 }
 
 /** Tiny, uncached: every page polls it and refreshes its data when `lastImport.at` moves. */
 export function toSyncStatusDTO(s: ReturnType<typeof getFmsSyncStatus>): FmsSyncStatusDTO {
   return {
     lastSuccessAt: s.lastSuccessAt ? s.lastSuccessAt.toISOString() : null,
-    syncError: s.lastFailure ? { at: s.lastFailure.at.toISOString(), message: s.lastFailure.message } : null,
+    // Fixed text only; the upstream detail is in the server log and GET /api/fms/sync-diagnostics (ADMIN).
+    syncError: s.lastFailure ? { at: s.lastFailure.at.toISOString(), message: FMS_SYNC_FAILED_PUBLIC } : null,
     lastImport: s.lastDataChange ? { ...s.lastDataChange, at: s.lastDataChange.at.toISOString() } : null,
     lastRun: s.lastRun,
   };

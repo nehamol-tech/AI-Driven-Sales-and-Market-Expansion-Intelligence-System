@@ -128,20 +128,22 @@ model Company {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  users                User[]
-  products             Product[]
-  salesRecords         SalesRecord[]
-  importBatches        SalesImportBatch[]
-  operatingStates      CompanyOperatingState[]
-  targetStates         CompanyTargetState[]
-  accounts             Account[]
-  prospects            Prospect[]
-  leadScores           LeadScore[]
-  followUps            FollowUp[]
-  adAccountConnections AdAccountConnection[]
-  adCampaigns          AdCampaign[]
-  distributors         Distributor[]
+  users                       User[]
+  products                    Product[]
+  salesRecords                SalesRecord[]
+  importBatches               SalesImportBatch[]
+  operatingStates             CompanyOperatingState[]
+  targetStates                CompanyTargetState[]
+  accounts                    Account[]
+  prospects                   Prospect[]
+  leadScores                  LeadScore[]
+  followUps                   FollowUp[]
+  adAccountConnections        AdAccountConnection[]
+  adCampaigns                 AdCampaign[]
+  distributors                Distributor[]
   optimizationRecommendations OptimizationRecommendation[]
+  biConversations             BiConversation[]
+  fmsSyncState                FmsSyncState?
 }
 
 model User {
@@ -156,19 +158,20 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  salesRecords           SalesRecord[]         @relation("Salesperson")
-  auditLogs              AuditLog[]
-  assignedProspects      Prospect[]
-  createdProspects       Prospect[]            @relation("ProspectCreatedBy")
-  leadScoresCreated      LeadScore[]
-  leadScoreFeedback      LeadScoreFeedback[]
-  assignedFollowUps      FollowUp[]            @relation("FollowUpAssignedUser")
-  createdFollowUps       FollowUp[]            @relation("FollowUpCreatedBy")
-  adConnectionsConnected AdAccountConnection[] @relation("AdConnectionConnectedBy")
-  adCampaignsCreated     AdCampaign[]          @relation("AdCampaignCreatedBy")
-  distributorsAssigned   Distributor[]         @relation("DistributorAssignedUser")
-  distributorsCreated    Distributor[]         @relation("DistributorCreatedBy")
+  salesRecords                        SalesRecord[]                @relation("Salesperson")
+  auditLogs                           AuditLog[]
+  assignedProspects                   Prospect[]
+  createdProspects                    Prospect[]                   @relation("ProspectCreatedBy")
+  leadScoresCreated                   LeadScore[]
+  leadScoreFeedback                   LeadScoreFeedback[]
+  assignedFollowUps                   FollowUp[]                   @relation("FollowUpAssignedUser")
+  createdFollowUps                    FollowUp[]                   @relation("FollowUpCreatedBy")
+  adConnectionsConnected              AdAccountConnection[]        @relation("AdConnectionConnectedBy")
+  adCampaignsCreated                  AdCampaign[]                 @relation("AdCampaignCreatedBy")
+  distributorsAssigned                Distributor[]                @relation("DistributorAssignedUser")
+  distributorsCreated                 Distributor[]                @relation("DistributorCreatedBy")
   optimizationRecommendationsReviewed OptimizationRecommendation[] @relation("OptimizationReviewedBy")
+  biConversations                     BiConversation[]
 
   @@index([companyId])
 }
@@ -593,11 +596,11 @@ model DistributorTerritory {
 }
 
 model OptimizationRecommendation {
-  id               String                            @id @default(cuid())
+  id               String                           @id @default(cuid())
   companyId        String
-  company          Company                           @relation(fields: [companyId], references: [id])
+  company          Company                          @relation(fields: [companyId], references: [id])
   type             OptimizationRecommendationType
-  status           OptimizationRecommendationStatus  @default(PENDING)
+  status           OptimizationRecommendationStatus @default(PENDING)
   targetType       OptimizationTargetType
   targetId         String
   targetLabel      String
@@ -607,13 +610,63 @@ model OptimizationRecommendation {
   narrative        String?
   narrativeMethod  ScoreMethod
   reviewedByUserId String?
-  reviewedBy       User?    @relation("OptimizationReviewedBy", fields: [reviewedByUserId], references: [id])
+  reviewedBy       User?                            @relation("OptimizationReviewedBy", fields: [reviewedByUserId], references: [id])
   reviewedAt       DateTime?
   executedAt       DateTime?
   executionResult  Json?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  createdAt        DateTime                         @default(now())
+  updatedAt        DateTime                         @updatedAt
 
   @@index([companyId, status])
   @@index([companyId, type, targetType, targetId])
+}
+
+/// Business assistant (rule-based) conversations. Every question and answer is
+/// kept here for audit; nothing in these tables is ever sent to an AI provider.
+model BiConversation {
+  id        String      @id @default(cuid())
+  companyId String
+  company   Company     @relation(fields: [companyId], references: [id])
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  title     String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  messages  BiMessage[]
+
+  @@index([companyId, userId, updatedAt])
+}
+
+model BiMessage {
+  id             String         @id @default(cuid())
+  conversationId String
+  conversation   BiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  question       String
+  /// Recognised intent, e.g. sales_summary; "unanswered" when the question was not understood.
+  intent         String
+  /// Resolved parameters (date range, customer id, ...) — carried into follow-up questions.
+  params         Json
+  /// The answer card exactly as shown (figures, calculation, sources, chart).
+  answer         Json
+  /// Evidence snapshot: SalesRecord ids, or sheet rows for live-sheet answers. Paged on request.
+  evidence       Json?
+  method         ScoreMethod    @default(RULE_BASED)
+  durationMs     Int
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+/// Persisted FMS sync outcome per company, so the sync state survives a server
+/// restart. Three separate times; no error text is stored (details stay in the server log).
+model FmsSyncState {
+  companyId        String    @id
+  company          Company   @relation(fields: [companyId], references: [id])
+  /// Last run that finished successfully — including runs that changed nothing.
+  lastSuccessAt    DateTime?
+  /// Last successful run that inserted, updated or cancelled stored sales.
+  lastDataChangeAt DateTime?
+  /// Last run that failed.
+  lastFailureAt    DateTime?
+  updatedAt        DateTime  @updatedAt
 }

@@ -1,0 +1,1712 @@
+[
+  {
+    "q": "total sales this year",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how much did we bill last month",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "What were our sales in October 2026?",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "revenue this financial year",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "turnover for Q2",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how many bills this month",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how many orders did we get yesterday",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "total business today",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "billing for FY 2026-27",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales for Bluefin Hardware Traders this year",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how much did Northwind Fasteners buy last quarter",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "order value in September",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "amount billed between 1 Oct and 15 Oct",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales last week",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "total sold this month",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "what is the total",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "value of bills in November 2026",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "monthly sales trend",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "month wise sales",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales by month this year",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "weekly sales for the last 8 weeks",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales over time",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "trend of sales for Harbour Light Electricals",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "per month revenue",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "each month billing in FY 2026-27",
+    "intent": "sales_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "compare this month vs last month",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales growth this quarter",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "October versus September sales",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "did sales increase compared with last month",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "decline in sales this month",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "compare Q1 and Q2",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "change in revenue from last month",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how did we grow compared to last year",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "this month compared with the same month last year",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "compare sales of Bluefin Hardware Traders this month and last month",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 10 customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 10,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "who are our biggest customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 5 customers this month",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 5,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "best customers in FY 2026-27",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "largest buyers last quarter",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which customers bought the most",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "10 top customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 10,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "leading accounts this year",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top customers for Ravi",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 3 parties",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 3,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "highest customers by sales",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "major customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "outstanding balance",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which customers are overdue",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "total receivables",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "pending payments",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "unpaid bills",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how much does Bluefin Hardware Traders owe",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "collections this month",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "payment status of Northwind Fasteners",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "balance due by customer",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "dues more than 90 days",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": 90,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "overdue bills",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "who owes us money",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "payment received last month",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customers who have not ordered in 60 days",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": 60,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "inactive customers",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "lapsed customers",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customers with no orders in 90 days",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": 90,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "who stopped ordering",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "dormant accounts",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "lost customers",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customers who haven't ordered since September",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "no order for 120 days",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": 120,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales by salesperson",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "sales by salesperson this month",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "how much did each sales executive sell",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "order taken by Ravi this month",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "per person sales last month",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "team member performance",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "salesman wise sales",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "staff sales this year",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "top salesperson",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "best sales executive this month",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "bill 3952",
+    "intent": "bill_lookup",
+    "billNo": "3952",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "invoice no. 120",
+    "intent": "bill_lookup",
+    "billNo": "120",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "bill no 4001",
+    "intent": "bill_lookup",
+    "billNo": "4001",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "show bill #77",
+    "intent": "bill_lookup",
+    "billNo": "77",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "inv 1234",
+    "intent": "bill_lookup",
+    "billNo": "1234",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "details of bill number 2926",
+    "intent": "bill_lookup",
+    "billNo": "2926",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "bill: 15",
+    "intent": "bill_lookup",
+    "billNo": "15",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "what is the amount of invoice 3060",
+    "intent": "bill_lookup",
+    "billNo": "3060",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "when was the data last synced",
+    "intent": "data_freshness",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "last sync",
+    "intent": "data_freshness",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "is the data up to date",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how fresh is the data",
+    "intent": "data_freshness",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "when was data updated",
+    "intent": "data_freshness",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "data freshness",
+    "intent": "data_freshness",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which products sold most",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "product wise sales",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "quantity sold this month",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top items",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which sku is fastest moving",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "qty of R 3.15 sold",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which goods did Bluefin Hardware Traders buy",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "product revenue",
+    "intent": "product_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "pending dispatch",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "orders not yet dispatched",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "delivery status",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "fulfilment pending",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "what was shipped yesterday",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "pending orders",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "tell me about the customer",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "profile of Bluefin Hardware Traders",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "details about Northwind Fasteners",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "history of Harbour Light Electricals",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "summary of Q.R. Tech Tools Co.",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "information on Bluefin Hardware Traders",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "show me about Northwind Fasteners",
+    "intent": "customer_profile",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "help",
+    "intent": "help",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "hi",
+    "intent": "help",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "hello",
+    "intent": "help",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "what can you do",
+    "intent": "help",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "examples",
+    "intent": "help",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how do I use this",
+    "intent": "help",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "what about last month?",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "and last quarter",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "same for October",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "how about them",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "also this year",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "for the same period",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "what is the weather in Delhi",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "write me a poem",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "who is the prime minister",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "how many leads do we have",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "advertising spend this month",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "distributors in Gujarat",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which state buys the most",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "market expansion opportunities",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "follow-ups due today",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "hot leads",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "   ",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "?",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "asdfghjkl",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "DROP TABLE users",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "'; select * from accounts; --",
+    "intent": null,
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales; delete from sales",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 10 customers compared with last month",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 10,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "monthly trend of outstanding",
+    "intent": "outstanding_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "overdue customers who have not ordered in 60 days",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": 60,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "bill 3952 outstanding",
+    "intent": "bill_lookup",
+    "billNo": "3952",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales by salesperson trend",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "inactive salesperson",
+    "intent": "salesperson_activity",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "products of bill 120",
+    "intent": "bill_lookup",
+    "billNo": "120",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "dispatch of bill 4001",
+    "intent": "bill_lookup",
+    "billNo": "4001",
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 500 customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 100,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 0 customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 1,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "not ordered in 1000 days",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "not ordered in 0 days",
+    "intent": "lapsed_customers",
+    "billNo": null,
+    "topN": null,
+    "days": 1,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "Total Sales This Year",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "TOP 10 CUSTOMERS",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 10,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customer’s outstanding",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales  this   month",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "compare it with last month",
+    "intent": "compare_periods",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "what about their outstanding",
+    "intent": "outstanding",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "how many customers bought this month",
+    "intent": "customer_counts",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "number of active customers this financial year",
+    "intent": "customer_counts",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "new customers this month",
+    "intent": "customer_counts",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "returning customers last quarter",
+    "intent": "customer_counts",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customer count FY 2025-26",
+    "intent": "customer_counts",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which customers are buying less than last month",
+    "intent": "customer_movers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customers declining compared with last year",
+    "intent": "customer_movers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "customers growing this quarter",
+    "intent": "customer_movers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "top 20 customers by growth",
+    "intent": "customer_movers",
+    "billNo": null,
+    "topN": 20,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "which salespeople have no bills in the last 30 days",
+    "intent": "salesperson_activity",
+    "billNo": null,
+    "topN": null,
+    "days": 30,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "salesperson with no sales in 60 days",
+    "intent": "salesperson_activity",
+    "billNo": null,
+    "topN": null,
+    "days": 60,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "when was each salesperson's last bill",
+    "intent": "salesperson_activity",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "top 5 salespeople this month",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": 5,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "best sales executive last month",
+    "intent": "salesperson_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "top 10 customers taken by salesperson",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 10,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": true
+  },
+  {
+    "q": "how often does Example Traders order",
+    "intent": "customer_order_frequency",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "ordering frequency",
+    "intent": "customer_order_frequency",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "gap between orders for this customer",
+    "intent": "customer_order_frequency",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": true,
+    "salespersonCue": false
+  },
+  {
+    "q": "how many prospects do we have",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "lead score of customers",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "ad campaigns",
+    "intent": "app_module_records",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "outstanding by month",
+    "intent": "outstanding_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "receivables trend over time",
+    "intent": "outstanding_trend",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "average bill value this month",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "average order value last quarter",
+    "intent": "sales_summary",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "share of sales from top 10 customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": 10,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "sales leading customers",
+    "intent": "top_customers",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  },
+  {
+    "q": "lead time for dispatch",
+    "intent": "fulfilment_question",
+    "billNo": null,
+    "topN": null,
+    "days": null,
+    "refersBack": false,
+    "salespersonCue": false
+  }
+]

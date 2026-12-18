@@ -1,5 +1,5 @@
 import type { FmsRawRow } from "@ai-sales/shared";
-import type { FetchFmsDataParams, FetchFmsDataResult, FmsClient } from "./fms.client.js";
+import { isSheetErrorValue, type FetchFmsDataParams, type FetchFmsDataResult, type FmsClient } from "./fms.client.js";
 
 /**
  * Client for the paginated read-only Apps Script Web App
@@ -203,6 +203,7 @@ export class FmsPagedApiClient implements FmsClient {
     const data: FmsRawRow[] = [];
     let first: PagedPage | null = null;
     let offset = 0;
+    let blankRows = 0;
 
     while (data.length < limit) {
       const result = await this.fetchPage(params.sheet, Math.min(this.pageSize, limit - data.length), offset);
@@ -212,6 +213,7 @@ export class FmsPagedApiClient implements FmsClient {
         return { status: "malformed_response", message: "FMS sheet headers changed between pages; try again" };
       }
       first ??= page;
+      blankRows += page.rows.filter((r) => r.every((cell) => cell === "" || cell == null)).length;
       data.push(...toLegacyRows(first.headers, page.rows));
       if (!page.hasMore || page.nextOffset === null) break;
       if (page.nextOffset <= offset || page.rows.length === 0) {
@@ -222,6 +224,7 @@ export class FmsPagedApiClient implements FmsClient {
 
     if (!first) return { status: "malformed_response", message: "FMS API returned no pages" };
     const rows = data.slice(0, limit);
-    return { status: "ok", body: { success: true, sheet: first.sheet, count: rows.length, totalRows: first.totalRows, data: rows } };
+    const formulaErrorCells = rows.reduce((n, r) => n + Object.values(r).filter(isSheetErrorValue).length, 0);
+    return { status: "ok", body: { success: true, sheet: first.sheet, count: rows.length, totalRows: first.totalRows, data: rows, blankRows, formulaErrorCells } };
   }
 }

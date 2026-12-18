@@ -85,7 +85,8 @@ export default function OpportunitiesPage() {
 
       <OpportunitySummaryGrid summary={data} isLoading={isLoading} hrefFor={opportunityCategoryHref} />
 
-      <OverdueCard />
+      {/* Receivables (FMS payment sheet) — ADMIN/MANAGER only; not mounted for other roles, so no request is made. */}
+      {isAdmin || isManager ? <OverdueCard /> : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as TypeFilter)}>

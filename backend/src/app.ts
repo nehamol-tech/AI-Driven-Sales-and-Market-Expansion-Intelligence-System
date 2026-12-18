@@ -15,6 +15,7 @@ import dashboardRoutes from "./modules/dashboard/dashboard.routes.js";
 import leadsRoutes from "./modules/leads/leads.routes.js";
 import salesAgentRoutes from "./modules/sales-agent/sales-agent.routes.js";
 import assistantRoutes from "./modules/assistant/assistant.routes.js";
+import biAssistantRoutes from "./modules/bi-assistant/bi-assistant.routes.js";
 import opportunitiesRoutes from "./modules/opportunities/opportunities.routes.js";
 import marketExpansionRoutes from "./modules/market-expansion/market-expansion.routes.js";
 import followUpsRoutes from "./modules/follow-ups/follow-ups.routes.js";
@@ -23,6 +24,7 @@ import advertisingRoutes from "./modules/advertising/advertising.routes.js";
 import distributorsRoutes from "./modules/distributors/distributors.routes.js";
 import optimizationRoutes from "./modules/optimization/optimization.routes.js";
 import fmsRoutes from "./modules/fms/fms.routes.js";
+import aiStatusRoutes from "./modules/ai-status/ai-status.routes.js";
 
 /**
  * CORS_ORIGIN is one origin or a comma-separated list, e.g.
@@ -71,12 +73,14 @@ export function createApp(): Application {
   app.use("/api/sales-agent/opportunities", opportunitiesRoutes);
   app.use("/api/sales-agent/market-expansion", marketExpansionRoutes);
   app.use("/api/assistant", assistantRoutes);
+  app.use("/api/bi-assistant", biAssistantRoutes);
   app.use("/api/follow-ups", followUpsRoutes);
   app.use("/api/revenue-analytics", revenueAnalyticsRoutes);
   app.use("/api/advertising", advertisingRoutes);
   app.use("/api/distributors", distributorsRoutes);
   app.use("/api/optimization", optimizationRoutes);
   app.use("/api/fms", fmsRoutes);
+  app.use("/api/ai", aiStatusRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

@@ -205,7 +205,8 @@ export default function DashboardPage() {
   const activeDistributors = useDistributors({ status: "ACTIVE", pageSize: 1 });
   const activeProducts = useProducts({ isActive: true, pageSize: 1 });
   // Same query as the Opportunity Center's overdue card, so the two share one cached request.
-  const overdue = useOverdueAccounts({ page: 1, pageSize: 1 });
+  // Receivables: requested only for ADMIN/MANAGER (the server returns 403 to other roles).
+  const overdue = useOverdueAccounts({ page: 1, pageSize: 1 }, canManage);
 
   // Which KPI's explanation drawer is open — the explanation is only fetched while open.
   const [explainKpi, setExplainKpi] = React.useState<KpiKey | null>(null);
@@ -351,22 +352,24 @@ export default function DashboardPage() {
           hint="Add active products to your catalog."
           onClick={() => setExplainKpi("products")}
         />
-        <MetricCard
-          label="Overdue bills"
-          icon={Wallet}
-          isLoading={overdue.isLoading}
-          metric={overdueMetric}
-          format={(v) => (
-            <span className="text-destructive">
-              {formatCurrency(v.amount)}
-              <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-                across {formatNumber(v.accounts)} customer{v.accounts === 1 ? "" : "s"}
+        {canManage ? (
+          <MetricCard
+            label="Overdue bills"
+            icon={Wallet}
+            isLoading={overdue.isLoading}
+            metric={overdueMetric}
+            format={(v) => (
+              <span className="text-destructive">
+                {formatCurrency(v.amount)}
+                <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                  across {formatNumber(v.accounts)} customer{v.accounts === 1 ? "" : "s"}
+                </span>
               </span>
-            </span>
-          )}
-          hint={overdueHint}
-          onClick={() => setExplainKpi("overdue-bills")}
-        />
+            )}
+            hint={overdueHint}
+            onClick={() => setExplainKpi("overdue-bills")}
+          />
+        ) : null}
       </div>
 
       <KpiExplanationDrawer kpi={explainKpi} onClose={() => setExplainKpi(null)} />
@@ -585,12 +588,12 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* AI Recommendations — reuses the existing Phase 9 hook/data unchanged */}
+      {/* Recommendations — reuses the existing Phase 9 hook/data unchanged */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <div>
-            <CardTitle className="text-base">🤖 AI Recommendations</CardTitle>
-            <CardDescription>What should we do next, based on real signals?</CardDescription>
+            <CardTitle className="text-base">Recommendations</CardTitle>
+            <CardDescription>What should we do next, based on real signals? Each item is labelled AI or rule-based.</CardDescription>
           </div>
           {canManage ? (
             <Button size="sm" onClick={handleGenerate} isLoading={generate.isPending}>
@@ -642,11 +645,16 @@ export default function DashboardPage() {
         </CardContent>
       </Card>
 
-      {/* FMS Data — read-only preview from the connected FMS Google Sheet, fetched via our own backend */}
-      <FmsDataCard />
+      {/* Raw FMS sheet previews (GET /api/fms/data) — ADMIN/MANAGER only; the server returns 403 to SALES_USER. */}
+      {canManage ? (
+        <>
+          {/* FMS Data — read-only preview from the connected FMS Google Sheet, fetched via our own backend */}
+          <FmsDataCard />
 
-      {/* Customer & Product Orders — read-only preview from the "Form responses 2" FMS sheet tab */}
-      <CustomerProductOrdersCard />
+          {/* Customer & Product Orders — read-only preview from the "Form responses 2" FMS sheet tab */}
+          <CustomerProductOrdersCard />
+        </>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { logUpstreamFailure } from "../../lib/public-errors.js";
 import jwt from "jsonwebtoken";
 import { randomBytes } from "crypto";
 import type { AdConnectionDTO, AdPlatform } from "@ai-sales/shared";
@@ -95,7 +96,7 @@ export type HandleOAuthCallbackResult =
   | { status: "ok"; connection: AdConnectionDTO }
   | { status: "not_configured" }
   | { status: "invalid_state" }
-  | { status: "exchange_failed"; message: string };
+  | { status: "exchange_failed" };
 
 /**
  * Exchanges the OAuth `code` for tokens, encrypts both before they ever
@@ -129,7 +130,9 @@ export async function handleOAuthCallback(
   try {
     tokens = await client.exchangeCodeForTokens(code, redirectUri);
   } catch (err) {
-    return { status: "exchange_failed", message: err instanceof Error ? err.message : "Unknown error during token exchange" };
+    // The provider's error (may echo the code, redirect URI or tokens) is logged redacted, never returned.
+    logUpstreamFailure("Ad platform OAuth token exchange failed", err, { platform });
+    return { status: "exchange_failed" };
   }
 
   let accessTokenEncrypted: string;

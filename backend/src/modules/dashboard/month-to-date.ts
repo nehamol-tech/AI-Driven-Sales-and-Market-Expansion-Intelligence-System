@@ -1,5 +1,6 @@
 import type { DataFreshnessDTO, MonthToDateSalesDTO } from "@ai-sales/shared";
 import { addDaysToKey, addMonthsToKey, daysInMonth, indiaDateKey, indiaDayStart } from "../../lib/india-date.js";
+import { FMS_SYNC_FAILED_PUBLIC } from "../../lib/public-errors.js";
 
 /**
  * Same-date sales growth, chosen automatically every time it is asked for, in
@@ -119,10 +120,30 @@ export function toDataFreshness(latestSale: Date | null, sync: SyncStatusInput |
     saleDateBasis: SALE_DATE_BASIS,
     latestSaleDate: latestSale ? indiaDateKey(latestSale) : null,
     lastFmsSyncAt: sync?.lastSuccessAt ? sync.lastSuccessAt.toISOString() : null,
-    syncError: sync?.lastFailure ? { at: sync.lastFailure.at.toISOString(), message: sync.lastFailure.message } : null,
+    // Never the upstream text (it can hold URLs/sheet details) — see lib/public-errors.ts.
+    syncError: sync?.lastFailure ? { at: sync.lastFailure.at.toISOString(), message: FMS_SYNC_FAILED_PUBLIC } : null,
     rowsNotSynced: sync?.rowsNotSynced ?? 0,
     rowProblems: sync?.rowProblems ?? [],
     rowNotices: sync?.rowNotices ?? [],
     lastImport: sync?.lastDataChange ? { ...sync.lastDataChange, at: sync.lastDataChange.at.toISOString() } : null,
+  };
+}
+
+/** Roles that may see per-row sync validation details (bill numbers, the offending cell value). */
+const ROW_DETAIL_ROLES = new Set(["ADMIN", "MANAGER"]);
+
+/**
+ * Per-role view of data freshness. SALES_USER keeps the counts but not the
+ * row messages, which can quote a sheet cell's value; the full messages stay
+ * in the server log and GET /api/fms/sync-diagnostics (ADMIN).
+ */
+export function dataFreshnessForRole(dto: DataFreshnessDTO, role: string): DataFreshnessDTO {
+  if (ROW_DETAIL_ROLES.has(role)) return dto;
+  return {
+    ...dto,
+    rowProblems: [],
+    rowNotices: [],
+    rowNoticeCount: dto.rowNotices.length,
+    rowDetailsRestricted: true,
   };
 }

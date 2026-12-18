@@ -8,6 +8,8 @@ import { Topbar } from "@/components/layout/topbar";
 import { PageNav } from "@/components/layout/page-nav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSyncAutoRefresh } from "@/hooks/use-sync-status";
+import { useAIStatus } from "@/hooks/use-ai-status";
+import { AIStatusNotice } from "@/components/layout/ai-status-notice";
 
 export default function DashboardLayout({
   children,
@@ -19,6 +21,7 @@ export default function DashboardLayout({
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   // Refreshes every page's data when an FMS sync brings in new or changed bills.
   useSyncAutoRefresh(!!user);
+  const aiStatus = useAIStatus(!!user);
 
   React.useEffect(() => {
     if (!isLoading && !user) {
@@ -57,6 +60,7 @@ export default function DashboardLayout({
       <div className="flex min-h-screen flex-1 flex-col lg:pl-0">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
         <main className="flex-1 p-4 sm:p-6">
+          <AIStatusNotice status={aiStatus.data} />
           <PageNav />
           {children}
         </main>

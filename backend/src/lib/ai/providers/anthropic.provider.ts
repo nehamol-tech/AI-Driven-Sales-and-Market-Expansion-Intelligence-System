@@ -1,3 +1,4 @@
+import { assertExternalAIApproved } from "../external-ai-approval.js";
 import type { AIProvider, AIProviderCompletion, AIProviderOptions } from "../ai-provider.interface.js";
 
 /**
@@ -14,6 +15,7 @@ export class AnthropicProvider implements AIProvider {
   }
 
   async generateCompletion(prompt: string, options?: AIProviderOptions): Promise<AIProviderCompletion> {
+    assertExternalAIApproved(); // no business data leaves without explicit approval
     const response = await fetch(this.baseUrl, {
       method: "POST",
       headers: {

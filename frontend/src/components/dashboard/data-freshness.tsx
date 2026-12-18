@@ -10,6 +10,8 @@ function istTime(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 }
 
+const RESTRICTED_NOTE = "Row details are visible to managers and admins.";
+
 /**
  * Last successful FMS sync, latest sale on file and how sales are dated —
  * shown wherever sales figures are. A failed sync and sheet rows the sync
@@ -20,6 +22,7 @@ export function DataFreshness({ freshness, now = Date.now() }: { freshness: Data
   const syncedAt = freshness.lastFmsSyncAt;
   const stale = !syncedAt || now - new Date(syncedAt).getTime() > SYNC_STALE_MS;
   const error = freshness.syncError;
+  const noticeCount = freshness.rowNoticeCount ?? freshness.rowNotices.length;
   return (
     <div className="space-y-1">
       {error ? (
@@ -50,23 +53,31 @@ export function DataFreshness({ freshness, now = Date.now() }: { freshness: Data
           <summary className="cursor-pointer">
             {freshness.rowsNotSynced} FMS sheet row{freshness.rowsNotSynced === 1 ? "" : "s"} can&apos;t be synced until completed in the sheet
           </summary>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
-            {freshness.rowProblems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
+          {freshness.rowDetailsRestricted ? (
+            <p className="mt-1 pl-5 text-muted-foreground">{RESTRICTED_NOTE}</p>
+          ) : (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+              {freshness.rowProblems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
         </details>
       ) : null}
-      {freshness.rowNotices.length > 0 ? (
+      {noticeCount > 0 ? (
         <details className="text-xs text-amber-400">
           <summary className="cursor-pointer">
-            {freshness.rowNotices.length} bill{freshness.rowNotices.length === 1 ? " has" : "s have"} no Customer Name in the FMS sheet — counted in sales; fill in the name to assign the customer
+            {noticeCount} bill{noticeCount === 1 ? " has" : "s have"} no Customer Name in the FMS sheet — counted in sales; fill in the name to assign the customer
           </summary>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
-            {freshness.rowNotices.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
+          {freshness.rowDetailsRestricted ? (
+            <p className="mt-1 pl-5 text-muted-foreground">{RESTRICTED_NOTE}</p>
+          ) : (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
+              {freshness.rowNotices.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
         </details>
       ) : null}
     </div>

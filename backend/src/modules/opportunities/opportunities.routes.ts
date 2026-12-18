@@ -82,24 +82,28 @@ router.get(
 );
 
 // Accounts with overdue payments — read-only from the FMS payment sheet,
-// separate from the opportunity types. Same access and rate-limit rules as
-// the lists above (it reads today's opportunity snapshot for its signals).
+// separate from the opportunity types. Receivables are ADMIN/MANAGER only:
+// SALES_USER gets 403 before the Account_Process sheet is read. Same
+// rate-limit rule as the lists above (it reads today's opportunity snapshot).
 router.get(
   "/overdue",
+  requireRole("MANAGER"), // receivables: ADMIN/MANAGER only, before any sheet read
   rateLimitIfGenerating,
   validate({ query: overdueAccountsQuerySchema }),
   asyncHandler(opportunitiesController.listOverdue),
 );
 
 // One bill's details and one overdue customer's bills — read-only from the
-// FMS payment sheet, same access as /overdue. Neither generates opportunities.
+// FMS payment sheet, same access as /overdue (ADMIN/MANAGER). Neither generates opportunities.
 router.get(
   "/overdue/bills/:billNo",
+  requireRole("MANAGER"),
   validate({ params: overdueBillDetailParamsSchema }),
   asyncHandler(opportunitiesController.getOverdueBillDetail),
 );
 router.get(
   "/overdue/:accountId/bills",
+  requireRole("MANAGER"),
   validate({ params: overdueCustomerBillsParamsSchema, query: overdueCustomerBillsQuerySchema }),
   asyncHandler(opportunitiesController.listOverdueCustomerBills),
 );

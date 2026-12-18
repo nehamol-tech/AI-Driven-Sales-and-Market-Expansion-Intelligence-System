@@ -11,6 +11,30 @@ export interface FmsApiSuccessBody {
   count: number;
   totalRows: number;
   data: FmsRawRow[];
+  /** Rows the API returned with every cell blank (the paged client leaves them out of `data`; the legacy client keeps them). A sheet whose formulas/imports failed can come back like this. */
+  blankRows?: number;
+  /** Cells in the returned rows holding a spreadsheet error (#VALUE!, #REF!, #N/A, ...). Counted, never repaired. */
+  formulaErrorCells?: number;
+}
+
+/** A spreadsheet formula error as the Sheets API returns it, e.g. "#VALUE!", "#REF!", "#N/A", "#ERROR!". */
+const SHEET_ERROR = /^#(VALUE!|REF!|N\/A|DIV\/0!|NAME\?|NUM!|NULL!|ERROR!|SPILL!|CALC!|LOADING)/i;
+export function isSheetErrorValue(value: unknown): boolean {
+  return typeof value === "string" && SHEET_ERROR.test(value.trim());
+}
+
+const isBlankCell = (v: unknown) => v === "" || v === null || v === undefined;
+
+/** Counts all-blank rows and formula-error cells. Changes nothing. */
+export function screenRows(rows: readonly FmsRawRow[]): { blankRows: number; formulaErrorCells: number } {
+  let blankRows = 0;
+  let formulaErrorCells = 0;
+  for (const row of rows) {
+    const values = Object.values(row);
+    if (values.every(isBlankCell)) blankRows++;
+    else formulaErrorCells += values.filter(isSheetErrorValue).length;
+  }
+  return { blankRows, formulaErrorCells };
 }
 
 export type ParsedFmsResponse =
@@ -63,7 +87,8 @@ export function parseFmsApiResponse(json: unknown): ParsedFmsResponse {
 
   return {
     status: "ok",
-    body: { success: true, sheet: body.sheet, count: body.count, totalRows: body.totalRows, data: body.data as FmsRawRow[] },
+    // Rows are passed through unchanged; blank rows and formula errors are only counted, so callers can tell a failed sheet from an empty one.
+    body: { success: true, sheet: body.sheet, count: body.count, totalRows: body.totalRows, data: body.data as FmsRawRow[], ...screenRows(body.data as FmsRawRow[]) },
   };
 }
 

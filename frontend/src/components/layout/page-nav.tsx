@@ -26,6 +26,7 @@ const SECTION_PATHS = new Set([
   "/optimization",
   "/fms",
   "/assistant",
+  "/business-assistant",
   "/users",
   "/sales-agent",
 ]);

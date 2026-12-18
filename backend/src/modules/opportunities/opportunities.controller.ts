@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import type { OpportunitySummaryDTO, ScoreMethod } from "@ai-sales/shared";
 import { prisma } from "../../lib/prisma.js";
 import { UnauthorizedError } from "../../lib/errors.js";
+import { sendFmsReadFailure, type FmsReadFailure } from "../../lib/public-errors.js";
 import { createAIProvider } from "../../lib/ai/ai-provider.factory.js";
 import { logAudit } from "../audit/audit.service.js";
 import * as opportunitiesService from "./opportunities.service.js";
@@ -111,12 +112,8 @@ export async function listOverdue(req: Request, res: Response): Promise<void> {
     sort: query.sort,
   });
 
-  if (result.status === "upstream_error") {
-    res.status(502).json({ error: { message: "Failed to fetch data from the FMS API", details: result.message } });
-    return;
-  }
-  if (result.status === "layout_invalid") {
-    res.status(502).json({ error: { message: "The FMS payment sheet's layout was not recognised", details: { problems: result.problems } } });
+  if (result.status === "upstream_error" || result.status === "layout_invalid" || result.status === "sheet_unusable") {
+    sendFmsReadFailure(res, result, "overdue accounts");
     return;
   }
   res.status(200).json(result.dto);
@@ -124,12 +121,9 @@ export async function listOverdue(req: Request, res: Response): Promise<void> {
 
 const FMS_NOT_CONFIGURED = { configured: false, message: "FMS integration is not configured on this server. Set FMS_API_URL to enable it." };
 
-function sendOverdueFailure(res: Response, result: { status: "upstream_error"; message: string } | { status: "layout_invalid"; problems: string[] }): void {
-  if (result.status === "upstream_error") {
-    res.status(502).json({ error: { message: "Failed to fetch data from the FMS API", details: result.message } });
-    return;
-  }
-  res.status(502).json({ error: { message: "The FMS payment sheet's layout was not recognised", details: { problems: result.problems } } });
+/** Upstream text and the sheet's column problems go to the server log only. */
+function sendOverdueFailure(res: Response, result: FmsReadFailure): void {
+  sendFmsReadFailure(res, result, "overdue");
 }
 
 /** One overdue customer's bills — read-only from the FMS payment sheet; no opportunity generation involved. */

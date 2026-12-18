@@ -98,6 +98,6 @@ describe("parseFmsApiResponse", () => {
 
   it("accepts an empty data array (zero rows is a valid real outcome, not an error)", () => {
     const result = parseFmsApiResponse({ success: true, sheet: "FMS", count: 0, totalRows: 998, data: [] });
-    expect(result).toEqual({ status: "ok", body: { success: true, sheet: "FMS", count: 0, totalRows: 998, data: [] } });
+    expect(result).toEqual({ status: "ok", body: { success: true, sheet: "FMS", count: 0, totalRows: 998, data: [], blankRows: 0, formulaErrorCells: 0 } });
   });
 });

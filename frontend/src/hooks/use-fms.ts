@@ -32,8 +32,9 @@ export function useFmsData(params: { sheet?: string; limit?: number } = {}) {
  * joined server-side to already-synced sales records. Keeps the previous
  * page visible while the next one loads.
  */
-export function useFmsFulfilment(params: { page: number; pageSize: number }) {
+export function useFmsFulfilment(params: { page: number; pageSize: number }, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["fms", "fulfilment", params.page, params.pageSize],
     queryFn: () => apiGet<FmsFulfilmentResponseDTO>("/fms/fulfilment", { page: params.page, pageSize: params.pageSize }),
     staleTime: 30_000,

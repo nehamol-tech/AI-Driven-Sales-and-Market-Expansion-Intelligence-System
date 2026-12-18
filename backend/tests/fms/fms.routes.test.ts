@@ -34,7 +34,7 @@ const { SESSION_COOKIE_NAME } = await import("../../src/config/constants.js");
 
 const app = createApp();
 
-function sessionCookie(role: "ADMIN" | "MANAGER" | "SALES_USER" = "SALES_USER"): string {
+function sessionCookie(role: "ADMIN" | "MANAGER" | "SALES_USER" = "MANAGER"): string {
   return `${SESSION_COOKIE_NAME}=${signSessionToken({ userId: "u1", role, companyId: "c1" })}`;
 }
 
@@ -66,13 +66,29 @@ describe("GET /api/fms/data", () => {
     fmsConfigured = true;
     fetchData.mockReset();
     findUniqueUser.mockReset();
-    findUniqueUser.mockResolvedValue({ id: "u1", role: "SALES_USER", companyId: "c1", isActive: true });
+    findUniqueUser.mockResolvedValue({ id: "u1", role: "MANAGER", companyId: "c1", isActive: true });
   });
 
   it("returns 401 without a session cookie and never calls the FMS client", async () => {
     const res = await request(app).get("/api/fms/data?sheet=Data&limit=5");
     expect(res.status).toBe(401);
     expect(fetchData).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 to SALES_USER (raw sheet rows are ADMIN/MANAGER only) and never calls the FMS client", async () => {
+    findUniqueUser.mockResolvedValue({ id: "u1", role: "SALES_USER", companyId: "c1", isActive: true });
+    const res = await request(app).get("/api/fms/data?sheet=Data&limit=5").set("Cookie", sessionCookie("SALES_USER"));
+    expect(res.status).toBe(403);
+    expect(res.body.data).toBeUndefined();
+    expect(fetchData).not.toHaveBeenCalled();
+  });
+
+  it.each(["MANAGER", "ADMIN"] as const)("%s can still read the sheet rows", async (role) => {
+    findUniqueUser.mockResolvedValue({ id: "u1", role, companyId: "c1", isActive: true });
+    fetchData.mockResolvedValue({ status: "ok", body: { success: true, sheet: "Data", count: 2, totalRows: 4038, data: DATA_SHEET_ROWS } });
+    const res = await request(app).get("/api/fms/data?sheet=Data&limit=5").set("Cookie", sessionCookie(role));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(DATA_SHEET_ROWS);
   });
 
   it("returns the Data sheet's workflow-step rows exactly as received, with no column renaming", async () => {
@@ -117,14 +133,15 @@ describe("GET /api/fms/data", () => {
     expect(res.body.data).toBeUndefined();
   });
 
-  it("returns 400 with the allowed-sheet list when the Apps Script rejects the sheet name", async () => {
+  it("returns 400 with a generic message (no upstream text or allow-list) when the Apps Script rejects the sheet name", async () => {
     fetchData.mockResolvedValue({ status: "upstream_rejected", error: "Sheet not allowed", allowedSheets: ["Data", "FMS"] });
 
     const res = await request(app).get("/api/fms/data?sheet=Nope").set("Cookie", sessionCookie());
 
     expect(res.status).toBe(400);
-    expect(res.body.error.message).toContain("Sheet not allowed");
-    expect(res.body.error.details).toEqual({ allowedSheets: ["Data", "FMS"] });
+    expect(res.body.error.message).toMatch(/^The FMS data source rejected this request/);
+    expect(JSON.stringify(res.body)).not.toContain("Sheet not allowed");
+    expect(res.body.error.details).toBeUndefined(); // the allow-list is logged, not returned
   });
 
   it("returns 502 when the Apps Script is unreachable", async () => {
@@ -133,7 +150,8 @@ describe("GET /api/fms/data", () => {
     const res = await request(app).get("/api/fms/data?sheet=Data").set("Cookie", sessionCookie());
 
     expect(res.status).toBe(502);
-    expect(res.body.error.message).toBe("Failed to fetch data from the FMS API");
+    expect(res.body.error.message).toMatch(/^The FMS data source could not be read/);
+    expect(res.body.error.details).toBeUndefined();
   });
 
   it("returns 502 when the Apps Script response is malformed", async () => {

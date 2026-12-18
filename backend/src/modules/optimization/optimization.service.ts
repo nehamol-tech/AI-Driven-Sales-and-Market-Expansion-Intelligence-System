@@ -9,7 +9,8 @@ import type {
   ScoreMethod,
 } from "@ai-sales/shared";
 import type { AIProvider } from "../../lib/ai/ai-provider.interface.js";
-import { NotFoundError, ConflictError, ForbiddenError } from "../../lib/errors.js";
+import { AppError, NotFoundError, ConflictError, ForbiddenError } from "../../lib/errors.js";
+import { logUpstreamFailure } from "../../lib/public-errors.js";
 import { DEFAULT_PAGE_SIZE } from "../../config/constants.js";
 import { logAudit } from "../audit/audit.service.js";
 import { gatherAccountProfiles, type OpportunitiesPrismaDeps } from "../opportunities/account-profile.service.js";
@@ -570,7 +571,9 @@ export async function approveRecommendation(
       executionResult = { success: true, message: "Acknowledged" };
     }
   } catch (err) {
-    executionResult = { success: false, message: err instanceof Error ? err.message : "Unknown error" };
+    // App-written (AppError) messages are shown; anything else (e.g. a database error) is logged, not returned.
+    if (!(err instanceof AppError)) logUpstreamFailure("Optimization action failed", err, { recommendationId: existing.id });
+    executionResult = { success: false, message: err instanceof AppError ? err.message : "The action could not be completed (details are in the server log)." };
   }
 
   // Step 5: Audit — routed through the same `prisma` client (see the stale-path comment above).

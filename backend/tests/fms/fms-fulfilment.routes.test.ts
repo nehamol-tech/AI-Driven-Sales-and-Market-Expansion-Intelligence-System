@@ -30,7 +30,7 @@ const { signSessionToken } = await import("../../src/lib/jwt.js");
 const { SESSION_COOKIE_NAME } = await import("../../src/config/constants.js");
 
 const app = createApp();
-const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken({ userId: "u1", role: "SALES_USER", companyId: "c1" })}`;
+const cookie = `${SESSION_COOKIE_NAME}=${signSessionToken({ userId: "u1", role: "MANAGER", companyId: "c1" })}`;
 
 /** Minimal valid layout: markers row, What row, header row, one order. */
 function sheetRows() {
@@ -57,7 +57,7 @@ describe("GET /api/fms/fulfilment", () => {
     findManySalesRecords.mockReset();
     findManySalesRecords.mockResolvedValue([{ id: "sr42", accountId: "a1", metadata: { fms: { billNo: "42", timestamp: "x" } } }]);
     findUniqueUser.mockReset();
-    findUniqueUser.mockResolvedValue({ id: "u1", role: "SALES_USER", companyId: "c1", isActive: true });
+    findUniqueUser.mockResolvedValue({ id: "u1", role: "MANAGER", companyId: "c1", isActive: true });
   });
 
   it("returns 401 without a session and never contacts the sheet or database", async () => {
@@ -67,7 +67,7 @@ describe("GET /api/fms/fulfilment", () => {
     expect(findManySalesRecords).not.toHaveBeenCalled();
   });
 
-  it("returns fulfilment rows joined to the synced sales record for any signed-in role", async () => {
+  it("returns fulfilment rows joined to the synced sales record for ADMIN/MANAGER", async () => {
     const rows = sheetRows();
     fetchData.mockResolvedValue({ status: "ok", body: { success: true, sheet: "FMS", count: rows.length, totalRows: rows.length, data: rows } });
 
@@ -92,12 +92,13 @@ describe("GET /api/fms/fulfilment", () => {
     expect(res.body).toEqual({ configured: false, message: expect.any(String) });
   });
 
-  it("returns 502 listing the problems when the sheet layout is not recognised", async () => {
+  it("returns 502 with a generic message (problems only in the server log) when the sheet layout is not recognised", async () => {
     fetchData.mockResolvedValue({ status: "ok", body: { success: true, sheet: "FMS", count: 1, totalRows: 1, data: [{ Column_1: "x" }] } });
     const res = await request(app).get("/api/fms/fulfilment").set("Cookie", cookie);
     expect(res.status).toBe(502);
-    expect(res.body.error.message).toBe("The FMS sheet's layout was not recognised");
-    expect(res.body.error.details.problems[0]).toMatch(/No header row/);
+    expect(res.body.error.message).toMatch(/^The FMS sheet's layout was not recognised/);
+    expect(res.body.error.details).toBeUndefined();
+    expect(JSON.stringify(res.body)).not.toMatch(/No header row/);
     expect(findManySalesRecords).not.toHaveBeenCalled();
   });
 
@@ -105,7 +106,8 @@ describe("GET /api/fms/fulfilment", () => {
     fetchData.mockResolvedValue({ status: "network_error", message: "FMS API responded with HTTP 500" });
     const res = await request(app).get("/api/fms/fulfilment").set("Cookie", cookie);
     expect(res.status).toBe(502);
-    expect(res.body.error.message).toBe("Failed to fetch data from the FMS API");
+    expect(res.body.error.message).toMatch(/^The FMS data source could not be read/);
+    expect(res.body.error.details).toBeUndefined();
   });
 
   it("rejects an out-of-range pageSize with 400 before contacting the sheet", async () => {

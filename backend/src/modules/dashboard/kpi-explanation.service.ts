@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { FMS_UNAVAILABLE_PUBLIC, logUpstreamFailure } from "../../lib/public-errors.js";
 import type {
   KpiCellFormat,
   KpiDirection,
@@ -865,7 +866,7 @@ export function explainMonthToDate(orders: ExplainOrder[], now: Date, sheet: She
       warnings.push(...f.warnings);
     }
   } else if (sheet?.status === "unavailable") {
-    warnings.push(`The FMS sheet couldn't be read to double-check these totals (${sheet.message}); the figures come from the last synced records.`);
+    warnings.push("The FMS sheet couldn't be read to double-check these totals (details are in the server log); the figures come from the last synced records.");
   }
 
   // Day-by-day, same day numbers side by side.
@@ -1443,7 +1444,8 @@ export async function checkSheet(loadSheet: GetKpiExplanationParams["loadSheet"]
   try {
     loaded = await loadSheet();
   } catch (err) {
-    loaded = { status: "error", message: err instanceof Error ? err.message : "unknown error" };
+    logUpstreamFailure("FMS sheet read threw (KPI cross-check)", err);
+    loaded = { status: "error", message: FMS_UNAVAILABLE_PUBLIC };
   }
   if (loaded.status !== "ok") return { status: "unavailable", message: loaded.message };
   const w = monthToDateWindows(now, latestSaleKey(orders.map((o) => o.date), now));
@@ -1523,6 +1525,8 @@ async function build(deps: KpiExplanationPrismaDeps, params: GetKpiExplanationPa
       const loaded = await params.loadOverdue();
       if (loaded.status === "upstream_error") throw new KpiUpstreamError("Failed to fetch data from the FMS API", loaded.message);
       if (loaded.status === "layout_invalid") throw new KpiUpstreamError("The FMS payment sheet's layout was not recognised", { problems: loaded.problems });
+      // Blank rows / formula errors: unavailable, never an overdue total of zero.
+      if (loaded.status === "sheet_unusable") throw new KpiUpstreamError("The FMS payment sheet returned no usable rows", { detail: loaded.message, quality: loaded.quality });
       return explainOverdueBills(loaded, now);
     }
   }

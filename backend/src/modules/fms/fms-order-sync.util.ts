@@ -250,7 +250,7 @@ export function fmsAdjustmentRow(row: FmsRawRow): { billNo: string; timestamp: s
   return { billNo, timestamp: cellToString(row[TIMESTAMP_KEY]).trim(), amount, customerName: cellToString(row[CUSTOMER_NAME_KEY]).trim() };
 }
 
-/** Customer names that differ only in case, spaces or punctuation ("V.V. Ind-Tech" = "vv indtech"). */
+/** Customer names that differ only in case, spaces or punctuation ("Q.R. Tech-Tools" = "qr techtools"). */
 export function sameCustomerName(a: string, b: string): boolean {
   const key = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   return key(a) === key(b);

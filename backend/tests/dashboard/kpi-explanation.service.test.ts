@@ -226,7 +226,8 @@ describe("explainMonthToDate", () => {
 
   it("warns when the FMS sheet can't be read, instead of failing", () => {
     const { dto } = explainMonthToDate(orders, DEC_5, { status: "unavailable", message: "HTTP 500" });
-    expect(dto.warnings.some((w) => w.includes("couldn't be read") && w.includes("HTTP 500"))).toBe(true);
+    expect(dto.warnings.some((w) => w.includes("couldn't be read") && w.includes("server log"))).toBe(true);
+    expect(JSON.stringify(dto)).not.toContain("HTTP 500"); // upstream text stays in the server log
   });
 
   it("on the 1st compares the 1st with the 1st of last month", () => {

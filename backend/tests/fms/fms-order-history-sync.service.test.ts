@@ -84,13 +84,13 @@ function seedExistingFmsSyncRecord(salesRecords: any[], overrides: Partial<Recor
     companyId: "c1",
     source: "FMS_SYNC",
     externalRef: "1|2026-04-01 11:38:21", // Form responses 2's own timestamp
-    customerName: "Krishna Mill Stores",
+    customerName: "Kestrel Mill Stores",
     orderValue: "95391.00",
     metadata: {
       fms: {
         billNo: "1",
         timestamp: "2026-04-01 11:38:21",
-        customerName: "Krishna Mill Stores",
+        customerName: "Kestrel Mill Stores",
         productAndQty: "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
         orderTaken: "Aditya",
         dispatchedBy: "Ram",
@@ -103,11 +103,25 @@ function seedExistingFmsSyncRecord(salesRecords: any[], overrides: Partial<Recor
   });
 }
 
+/** An earlier synced order whose sheet spelling was filed under a (fictional) reviewed account name. */
+function seedFiledVariant(salesRecords: any[], sheetSpelling: string, accountName: string) {
+  const n = salesRecords.length;
+  salesRecords.push({
+    id: `sr_variant_${n}`,
+    companyId: "c1",
+    source: "FMS_SYNC",
+    externalRef: `90${n}|2026-03-01 10:00:0${n}`,
+    customerName: accountName,
+    orderValue: "100.00",
+    metadata: { fms: { billNo: `90${n}`, timestamp: `2026-03-01 10:00:0${n}`, customerName: sheetSpelling, productAndQty: `Item ${n} - 1 Box`, orderTaken: "", dispatchedBy: "", dispatchedDate: "2026-03-01 00:00:00", pdcChequeDate: "", billAmount: "100" } },
+  });
+}
+
 function fmsResponseRow(overrides: Partial<Record<string, unknown>> = {}): FmsRawRow {
   return {
     "टाइमस्टैम्प": "2026-04-01 11:38:21",
     "Bill No.": 1,
-    "Customer Name": "Krishna Mill Stores",
+    "Customer Name": "Kestrel Mill Stores",
     "Product & Qty": "R (3.15) - 21 Box\nC (0.80) - 11\nC (1.20) - 11",
     "Bill Amount": 95391,
     "Order Taken": "Aditya",
@@ -214,19 +228,73 @@ describe("syncFmsOrderHistory", () => {
     expect(salesRecords).toHaveLength(2);
   });
 
-  it("links a reviewed spelling variant (CUSTOMER_NAME_ALIASES) to the existing account instead of creating a duplicate", async () => {
+  it("links a spelling variant learned from earlier filed records to the existing account instead of creating a duplicate", async () => {
     const { prisma, accounts, salesRecords } = makeFakeDeps();
-    accounts.push({ id: "acc_existing", companyId: "c1", name: "Raaj Electricals and Hardwares", normalizedName: "raaj electricals and hardwares" });
-    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 2926, "टाइमस्टैम्प": "2026-09-26 13:00:06", "Customer Name": "Raj Electricals And Hardwares", "Bill Amount": 8231 })]);
+    accounts.push({ id: "acc_existing", companyId: "c1", name: "Bluefin Hardware Traders", normalizedName: "bluefin hardware traders" });
+    seedFiledVariant(salesRecords, "Blue Fin Hardware Traders", "Bluefin Hardware Traders");
+    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 2926, "टाइमस्टैम्प": "2026-09-26 13:00:06", "Customer Name": "Blue Fin Hardware TRADERS", "Bill Amount": 8231 })]);
 
-    const result = await syncFmsOrderHistory(prisma as any, client, "c1");
+    const result = await syncFmsOrderHistory(prisma as any, client, "c1", { reviewedAliases: new Map() });
 
     expect(result).toMatchObject({ rowsSynced: 1, rowsFailed: 0, accountsCreated: 0, accountsResolved: 1 });
     expect(accounts).toHaveLength(1);
     expect(prisma.account.create).not.toHaveBeenCalled();
-    expect(salesRecords[0]).toMatchObject({ accountId: "acc_existing", customerName: "Raaj Electricals and Hardwares" });
-    expect(salesRecords[0].metadata.fms.customerName).toBe("Raj Electricals And Hardwares"); // sheet spelling preserved
+    const inserted = salesRecords.find((r) => r.externalRef?.startsWith("2926|"));
+    expect(inserted).toMatchObject({ accountId: "acc_existing", customerName: "Bluefin Hardware Traders" });
+    expect(inserted.metadata.fms.customerName).toBe("Blue Fin Hardware TRADERS"); // sheet spelling preserved
   });
+
+  it("a spelling previously filed under more than one name is not guessed: the row fails for review and no account is created", async () => {
+    const { prisma, accounts, salesRecords } = makeFakeDeps();
+    accounts.push({ id: "acc_a", companyId: "c1", name: "Northwind Fasteners", normalizedName: "northwind fasteners" });
+    accounts.push({ id: "acc_b", companyId: "c1", name: "Northwind Fasteners Pvt. Ltd.", normalizedName: "northwind fasteners pvt. ltd." });
+    seedFiledVariant(salesRecords, "Northwind Fastners", "Northwind Fasteners");
+    seedFiledVariant(salesRecords, "Northwind Fastners", "Northwind Fasteners Pvt. Ltd.");
+    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 4001, "टाइमस्टैम्प": "2026-10-01 10:00:00", "Customer Name": "Northwind Fastners", "Bill Amount": 500 })]);
+
+    const result = await syncFmsOrderHistory(prisma as any, client, "c1", { reviewedAliases: new Map() });
+
+    expect(result).toMatchObject({ rowsSynced: 0, rowsFailed: 1, accountsCreated: 0 });
+    expect(result.errors.join()).toContain("filed under 2 different names — needs review");
+    expect(accounts).toHaveLength(2);
+    expect(prisma.account.create).not.toHaveBeenCalled();
+  });
+
+  it("an exact account match wins over a learned variant", async () => {
+    const { prisma, accounts, salesRecords } = makeFakeDeps();
+    accounts.push({ id: "acc_target", companyId: "c1", name: "Bluefin Hardware Traders", normalizedName: "bluefin hardware traders" });
+    accounts.push({ id: "acc_own", companyId: "c1", name: "Blue Fin Hardware Traders", normalizedName: "blue fin hardware traders" });
+    seedFiledVariant(salesRecords, "Blue Fin Hardware Traders", "Bluefin Hardware Traders");
+    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 4002, "टाइमस्टैम्प": "2026-10-02 10:00:00", "Customer Name": "Blue Fin Hardware Traders", "Bill Amount": 700 })]);
+
+    await syncFmsOrderHistory(prisma as any, client, "c1", { reviewedAliases: new Map() });
+
+    expect(salesRecords.find((r) => r.externalRef?.startsWith("4002|"))).toMatchObject({ customerName: "Blue Fin Hardware Traders" });
+    expect(accounts).toHaveLength(2);
+  });
+
+  it("a reviewed alias (from the alias file) links a new variant with no history", async () => {
+    const { prisma, accounts, salesRecords } = makeFakeDeps();
+    accounts.push({ id: "acc_existing", companyId: "c1", name: "Harbour Light Electricals", normalizedName: "harbour light electricals" });
+    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 4003, "टाइमस्टैम्प": "2026-10-03 10:00:00", "Customer Name": "Harbor Light Electricals", "Bill Amount": 900 })]);
+
+    const result = await syncFmsOrderHistory(prisma as any, client, "c1", { reviewedAliases: new Map([["Harbor Light Electricals", "Harbour Light Electricals"]]) });
+
+    expect(result).toMatchObject({ rowsSynced: 1, accountsCreated: 0 });
+    expect(salesRecords[0]).toMatchObject({ accountId: "acc_existing", customerName: "Harbour Light Electricals" });
+  });
+
+  it("without history or a reviewed alias, a new spelling is used as written (no fuzzy guessing)", async () => {
+    const { prisma, accounts, salesRecords } = makeFakeDeps();
+    accounts.push({ id: "acc_existing", companyId: "c1", name: "Harbour Light Electricals", normalizedName: "harbour light electricals" });
+    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 4004, "टाइमस्टैम्प": "2026-10-04 10:00:00", "Customer Name": "Harbor Light Electricals", "Bill Amount": 900 })]);
+
+    await syncFmsOrderHistory(prisma as any, client, "c1", { reviewedAliases: new Map() });
+
+    expect(salesRecords[0].customerName).toBe("Harbor Light Electricals");
+    expect(accounts.find((a) => a.id === "acc_existing")).toMatchObject({ name: "Harbour Light Electricals" }); // untouched
+  });
+
 
   it("marks an imported bill that FMS now shows as CANCELLED (blank Bill Amount) as cancelled, keeping the record and all its fields, and creates nothing", async () => {
     const { prisma, accounts, salesRecords } = makeFakeDeps();
@@ -282,15 +350,17 @@ describe("syncFmsOrderHistory", () => {
 
   it("fails an aliased row rather than creating an account when the alias's target account doesn't exist", async () => {
     const { prisma, accounts, salesRecords } = makeFakeDeps();
-    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 3060, "टाइमस्टैम्प": "2026-10-07 11:27:20", "Customer Name": "V.V.Ind tech Co", "Bill Amount": 48238 })]);
+    seedFiledVariant(salesRecords, "Q.R. Tech-Tools Co", "Q.R. Tech Tools Co.");
+    const client = makeFakeClient([fmsResponseRow({ "Bill No.": 3060, "टाइमस्टैम्प": "2026-10-07 11:27:20", "Customer Name": "Q.R. Tech-Tools Co", "Bill Amount": 48238 })]);
 
-    const result = await syncFmsOrderHistory(prisma as any, client, "c1");
+    const result = await syncFmsOrderHistory(prisma as any, client, "c1", { reviewedAliases: new Map() });
 
     expect(result).toMatchObject({ rowsSynced: 0, rowsFailed: 1 });
-    expect(result.errors[0]).toContain('alias target account "V.V.Ind-Tech Co." not found');
+    expect(result.errors[0]).toContain('alias target account "Q.R. Tech Tools Co." not found');
     expect(accounts).toHaveLength(0);
-    expect(salesRecords).toHaveLength(0);
+    expect(salesRecords).toHaveLength(1); // only the earlier record
   });
+
 });
 
 describe("syncFmsOrderHistory — keeping imported bills in step with the sheet", () => {
@@ -311,7 +381,7 @@ describe("syncFmsOrderHistory — keeping imported bills in step with the sheet"
     expect(result.changes.updated).toEqual([{ billNo: "1", fields: ["orderValue", "date", "metadata.orderTaken", "metadata.dispatchedDate", "metadata.billAmount"], restored: false }]);
     expect(salesRecords).toHaveLength(1);
     expect(prisma.salesRecord.create).not.toHaveBeenCalled();
-    expect(salesRecords[0]).toMatchObject({ orderValue: "96000.00", customerName: "Krishna Mill Stores" });
+    expect(salesRecords[0]).toMatchObject({ orderValue: "96000.00", customerName: "Kestrel Mill Stores" });
     expect(salesRecords[0].metadata.fms).toMatchObject({ orderTaken: "Priya", billAmount: "96000", dispatchedDate: "2026-04-02 00:00:00" });
     expect(salesRecords[0].date).toEqual(new Date("2026-04-02 00:00:00"));
   });
@@ -328,25 +398,27 @@ describe("syncFmsOrderHistory — keeping imported bills in step with the sheet"
   it("re-links the account when Customer Name changes, creating one only for a genuinely new customer", async () => {
     const { prisma, salesRecords, accounts } = await importedOnce();
     const oldAccountId = salesRecords[0].accountId;
-    const result = await syncFmsOrderHistory(prisma as any, makeFakeClient([fmsResponseRow({ "Customer Name": "Krishna Mills Pvt Ltd" })]), "c1");
+    const result = await syncFmsOrderHistory(prisma as any, makeFakeClient([fmsResponseRow({ "Customer Name": "Kestrel Mills Pvt Ltd" })]), "c1");
 
     expect(result).toMatchObject({ rowsUpdated: 1, accountsCreated: 1 });
-    expect(salesRecords[0].customerName).toBe("Krishna Mills Pvt Ltd");
+    expect(salesRecords[0].customerName).toBe("Kestrel Mills Pvt Ltd");
     expect(salesRecords[0].accountId).not.toBe(oldAccountId);
     expect(accounts).toHaveLength(2); // the previous account is left as it was
   });
 
   it("an aliased spelling is not a change: the record keeps its existing account and name", async () => {
     const deps = makeFakeDeps();
-    deps.accounts.push({ id: "acc_existing", companyId: "c1", name: "Raaj Electricals and Hardwares", normalizedName: "raaj electricals and hardwares" });
-    const row = fmsResponseRow({ "Bill No.": 2926, "टाइमस्टैम्प": "2026-09-26 13:00:06", "Customer Name": "Raj Electricals And Hardwares", "Bill Amount": 8231 });
-    await syncFmsOrderHistory(deps.prisma as any, makeFakeClient([row]), "c1");
+    deps.accounts.push({ id: "acc_existing", companyId: "c1", name: "Bluefin Hardware Traders", normalizedName: "bluefin hardware traders" });
+    seedFiledVariant(deps.salesRecords, "Blue Fin Hardware Traders", "Bluefin Hardware Traders");
+    const row = fmsResponseRow({ "Bill No.": 2926, "टाइमस्टैम्प": "2026-09-26 13:00:06", "Customer Name": "Blue Fin Hardware Traders", "Bill Amount": 8231 });
+    await syncFmsOrderHistory(deps.prisma as any, makeFakeClient([row]), "c1", { reviewedAliases: new Map() });
 
-    const second = await syncFmsOrderHistory(deps.prisma as any, makeFakeClient([row]), "c1");
+    const second = await syncFmsOrderHistory(deps.prisma as any, makeFakeClient([row]), "c1", { reviewedAliases: new Map() });
 
     expect(second).toMatchObject({ rowsUpdated: 0, rowsSkippedDuplicate: 1, accountsCreated: 0 });
-    expect(deps.salesRecords[0]).toMatchObject({ accountId: "acc_existing", customerName: "Raaj Electricals and Hardwares" });
+    expect(deps.salesRecords.find((r) => r.externalRef?.startsWith("2926|"))).toMatchObject({ accountId: "acc_existing", customerName: "Bluefin Hardware Traders" });
   });
+
 
   it("restores a cancelled bill whose row is a normal bill again (cancelledAt cleared), without a duplicate", async () => {
     const { prisma, salesRecords } = await importedOnce();
@@ -568,11 +640,11 @@ describe("syncFmsOrderHistory — blank Customer Name", () => {
   it("renames the same record to the real customer once the name is filled in the sheet", async () => {
     const { prisma, salesRecords, accounts } = makeFakeDeps();
     await syncFmsOrderHistory(prisma as any, makeFakeClient([blank()]), "c1");
-    const filled = fmsResponseRow({ "Bill No.": 3952, "टाइमस्टैम्प": "2026-12-04 12:47:03", "Customer Name": "Annai Tools", "Bill Amount": 24892, "Dispatched Date": "2026-12-04 00:00:00" });
+    const filled = fmsResponseRow({ "Bill No.": 3952, "टाइमस्टैम्प": "2026-12-04 12:47:03", "Customer Name": "Anchor Tools", "Bill Amount": 24892, "Dispatched Date": "2026-12-04 00:00:00" });
     const result = await syncFmsOrderHistory(prisma as any, makeFakeClient([filled]), "c1");
     expect(result).toMatchObject({ rowsSynced: 0, rowsUpdated: 1, customerNameMissing: [] });
     expect(salesRecords).toHaveLength(1);
-    expect(salesRecords[0].customerName).toBe("Annai Tools");
+    expect(salesRecords[0].customerName).toBe("Anchor Tools");
     expect(salesRecords[0].accountId).toBe(accounts[0].id);
   });
 });

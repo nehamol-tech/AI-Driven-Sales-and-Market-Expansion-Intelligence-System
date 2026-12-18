@@ -11,7 +11,7 @@ import type {
   OverdueCustomerBillsResponseDTO,
   OverdueSort,
 } from "@ai-sales/shared";
-import type { FmsClient } from "../fms/fms.client.js";
+import type { FmsApiSuccessBody, FmsClient } from "../fms/fms.client.js";
 import { buildSyncedOrderIndex, resolveSyncedOrder } from "../fms/fms-fulfilment.service.js";
 
 /**
@@ -272,9 +272,49 @@ export type LoadOverdueResult =
       fetchedAt: string;
       sheetRowCount: number;
       codesAvailable: boolean;
+      /** Blank rows / formula errors seen when the sheet was read. */
+      quality: SheetQuality;
     }
   | { status: "upstream_error"; message: string }
-  | { status: "layout_invalid"; problems: string[] };
+  | { status: "layout_invalid"; problems: string[] }
+  | { status: "sheet_unusable"; message: string; quality: SheetQuality };
+
+/** What the payment sheet looked like when read — disclosed with every figure built from it. */
+export interface SheetQuality {
+  /** Data rows the sheet reports (the API's totalRows). */
+  reportedRows: number;
+  /** Rows that hold a Bill No. — the only rows any figure uses. */
+  billRows: number;
+  /** Rows with every cell blank. */
+  blankRows: number;
+  /** Cells holding a spreadsheet error such as #VALUE!. */
+  formulaErrorCells: number;
+}
+
+/**
+ * Tells a valid empty sheet from one that answered but is unusable.
+ * - Valid empty: the sheet reports no data rows at all → zero bills is a real answer.
+ * - Unusable: the sheet reports rows, but none holds a Bill No. (blank rows, formula
+ *   errors, a failed import) → the figures are UNKNOWN, never zero.
+ * Pure; reads nothing.
+ */
+export function assessPaymentSheet(body: Pick<FmsApiSuccessBody, "totalRows" | "data" | "blankRows" | "formulaErrorCells">, billRows: number): { usable: true; quality: SheetQuality } | { usable: false; quality: SheetQuality; message: string } {
+  const quality: SheetQuality = {
+    reportedRows: body.totalRows,
+    billRows,
+    blankRows: body.blankRows ?? 0,
+    formulaErrorCells: body.formulaErrorCells ?? 0,
+  };
+  const answeredWithRows = body.totalRows > 0 || body.data.length > 0 || quality.blankRows > 0;
+  if (billRows === 0 && answeredWithRows) {
+    return {
+      usable: false,
+      quality,
+      message: `"${OVERDUE_SHEET_NAME}" returned no rows with a Bill No. although it reports ${quality.reportedRows} row(s) (${quality.blankRows} blank, ${quality.formulaErrorCells} formula-error cell(s))`,
+    };
+  }
+  return { usable: true, quality };
+}
 
 /** Reads the payment + customer-code sheets and builds every overdue account — shared by the list, a customer's bills, bill details and the dashboard's KPI explanation. */
 export async function loadOverdue(
@@ -294,6 +334,8 @@ export async function loadOverdue(
 
   const parsed = parseAccountProcessRows(sheet.body.data);
   if (!parsed.ok) return { status: "layout_invalid", problems: parsed.problems };
+  const assessed = assessPaymentSheet(sheet.body, parsed.bills.length);
+  if (!assessed.usable) return { status: "sheet_unusable", message: assessed.message, quality: assessed.quality };
 
   const asOfDate = todayInIndia(now);
   const codes = codesSheet.status === "ok" ? buildCustomerCodeIndex(codesSheet.body.data) : new Map<string, string | null>();
@@ -314,6 +356,7 @@ export async function loadOverdue(
     fetchedAt: sheet.fetchedAt ?? new Date().toISOString(),
     sheetRowCount: sheet.body.count,
     codesAvailable: codesSheet.status === "ok",
+    quality: assessed.quality,
   };
 }
 
@@ -321,7 +364,8 @@ export type GetOverdueCustomerBillsResult =
   | { status: "ok"; dto: Extract<OverdueCustomerBillsResponseDTO, { configured: true }> }
   | { status: "not_found" }
   | { status: "upstream_error"; message: string }
-  | { status: "layout_invalid"; problems: string[] };
+  | { status: "layout_invalid"; problems: string[] }
+  | { status: "sheet_unusable"; message: string; quality: SheetQuality };
 
 /** One overdue customer's bills, oldest first, paged — the same bills and totals the Overdue list shows for that account. */
 export async function getOverdueCustomerBills(
@@ -356,7 +400,8 @@ export type GetOverdueBillDetailResult =
   | { status: "ok"; dto: Extract<OverdueBillDetailResponseDTO, { configured: true }> }
   | { status: "not_found" }
   | { status: "upstream_error"; message: string }
-  | { status: "layout_invalid"; problems: string[] };
+  | { status: "layout_invalid"; problems: string[] }
+  | { status: "sheet_unusable"; message: string; quality: SheetQuality };
 
 /** Every payment-sheet row with this Bill No., each with its linked account and synced FMS order (when exactly one matches). */
 export async function getOverdueBillDetail(
@@ -430,7 +475,8 @@ export async function getOverdueBillDetail(
 export type GetOverdueAccountsResult =
   | { status: "ok"; dto: Extract<OverdueAccountsResponseDTO, { configured: true }> }
   | { status: "upstream_error"; message: string }
-  | { status: "layout_invalid"; problems: string[] };
+  | { status: "layout_invalid"; problems: string[] }
+  | { status: "sheet_unusable"; message: string; quality: SheetQuality };
 
 export async function getOverdueAccounts(
   prisma: Pick<PrismaClient, "salesRecord" | "account">,

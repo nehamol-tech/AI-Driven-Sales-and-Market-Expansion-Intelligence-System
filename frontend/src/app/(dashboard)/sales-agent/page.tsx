@@ -40,7 +40,7 @@ export default function SalesAgentPage() {
           <p className="text-sm text-muted-foreground">
             {data
               ? `Generated ${new Date(data.generatedAt).toLocaleString()}`
-              : "A deterministically-ranked, AI-narrated list of what to work on today."}
+              : "A ranked list of what to work on today, calculated from your sales records. Each reason is labelled AI or rule-based."}
           </p>
         </div>
         {canRegenerate ? (

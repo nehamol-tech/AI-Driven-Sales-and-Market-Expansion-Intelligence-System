@@ -128,7 +128,8 @@ describe("buildComparablePeriodAnalysis", () => {
   });
 
   it("reports data freshness", () => {
-    expect(a.dataFreshness).toMatchObject({ latestSaleDate: "2026-12-04", lastFmsSyncAt: "2026-12-05T04:25:00.000Z", syncError: { at: "2026-12-05T04:30:00.000Z", message: "HTTP 500" } });
+    expect(a.dataFreshness).toMatchObject({ latestSaleDate: "2026-12-04", lastFmsSyncAt: "2026-12-05T04:25:00.000Z", syncError: { at: "2026-12-05T04:30:00.000Z", message: "the FMS sheet could not be read (details are in the server log)" } });
+    expect(JSON.stringify(a.dataFreshness)).not.toContain("HTTP 500");
     expect(a.saleDateBasis).toContain("Dispatched Date");
   });
 
@@ -162,7 +163,8 @@ describe("getComparablePeriodAnalysis", () => {
     };
     const dto = await getComparablePeriodAnalysis(deps, { companyId: "c1", now: NOW, loadSheet: async () => ({ status: "error", message: "HTTP 500" }) });
     expect(where).toEqual({ companyId: "c1", cancelledAt: null });
-    expect(dto.warnings.some((w) => w.includes("couldn't be read") && w.includes("HTTP 500"))).toBe(true);
+    expect(dto.warnings.some((w) => w.includes("couldn't be read") && w.includes("server log"))).toBe(true);
+    expect(JSON.stringify(dto)).not.toContain("HTTP 500"); // upstream text stays in the server log
   });
 });
 

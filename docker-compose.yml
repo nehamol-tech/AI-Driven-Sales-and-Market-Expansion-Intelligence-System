@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: sales_engine
-      POSTGRES_PASSWORD: sales_engine_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in a local .env file (never commit it)}
       POSTGRES_DB: ai_sales_expansion_engine
     ports:
       - "5432:5432"

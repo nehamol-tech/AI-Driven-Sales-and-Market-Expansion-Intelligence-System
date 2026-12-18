@@ -9,9 +9,15 @@ export interface RawCsvRow {
  * (trimmed, lower-cased) header name. Header matching is case-insensitive so
  * "Date", "date", "DATE" are all treated the same.
  */
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function parseCsvContent(content: string): RawCsvRow[] {
   const records = parse(content, {
-    columns: (header: string[]) => header.map((h) => h.trim().toLowerCase()),
+    // Headers that could replace an object's prototype are skipped (false = drop the column), never used as keys.
+    columns: (header: string[]) => header.map((h) => {
+      const key = h.trim().toLowerCase();
+      return UNSAFE_KEYS.has(key) ? false : key;
+    }),
     skip_empty_lines: true,
     trim: true,
     bom: true,

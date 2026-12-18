@@ -118,3 +118,13 @@ describe("normalizeSalesCsvRow", () => {
     }
   });
 });
+
+describe("parseCsvContent — unsafe header names", () => {
+  it("drops __proto__ / constructor / prototype columns instead of using them as keys", () => {
+    const rows = parseCsvContent("date,__proto__,Constructor,prototype,amount\n2026-04-01,polluted,x,y,100\n");
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0]).sort()).toEqual(["amount", "date"]);
+    expect(Object.getPrototypeOf(rows[0])).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
